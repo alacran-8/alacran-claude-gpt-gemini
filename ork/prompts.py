@@ -6,8 +6,25 @@ CODE = set("code backend frontend ui db refactor bugfix integration optimization
 READ = {"research", "analysis"}
 KINDS = CODE | READ | {"test", "docs", "visual", "3d"}
 RULES = ("Work only in cwd. No git writes, no secrets. Add dependencies only if necessary. "
+         "node_modules may link to the user's real folder. Never install into it or change it. "
+         "For dependencies change only manifest and lock (npm install --package-lock-only --ignore-scripts). "
          "Never weaken tests. Quick verification only, ork runs checks. Final <=10 lines.")
 LOCKS = ["*.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "go.sum", "Cargo.lock"]
+
+
+def model_json(text):
+    if not isinstance(text, str):
+        raise ValueError("Missing JSON")
+    fence = re.fullmatch(r"\s*```(?:json)?\s*(.*?)\s*```\s*", text, re.I | re.S)
+    if fence:
+        text = fence[1]
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError:
+        obj = json.loads(text[text.find("{"):text.rfind("}") + 1])
+    if not isinstance(obj, dict):
+        raise ValueError("Expected one JSON object")
+    return obj
 
 
 def validate(plan):
@@ -24,8 +41,9 @@ def validate(plan):
         ids.add(i.lower())
         if t["kind"] not in KINDS or t["effort"] not in ("low", "medium", "high"):
             raise ValueError("Invalid kind or effort")
-        if not isinstance(t["files"], list) or not isinstance(t["deps"], list) or not all(
-                isinstance(s, str) for s in [t["title"], t["prompt"], *t["files"]]):
+        if not isinstance(t["files"], list) or not isinstance(t["deps"], list) or \
+                not isinstance(t.get("skills", []), list) or not all(
+                isinstance(s, str) for s in [t["title"], t["prompt"], *t["files"], *t.get("skills", [])]):
             raise ValueError("Invalid task fields")
         t["deps"] = list(map(str, t["deps"]))
     done = set()
@@ -72,13 +90,15 @@ def repo_map(g, db):
     return "\n".join(lines)[:12000]
 
 
-def planner(request, files):
+def planner(request, files, candidates=""):
     return """Read only. Return strict JSON only. Turkish summary and titles.
-{summary,needs_architect:boolean,question,tasks:[{id,title,kind,prompt,files:[globs],deps:[ids],effort:"low|medium|high"}]}
+{summary,needs_architect:boolean,question,tasks:[{id,title,kind,prompt,files:[globs],deps:[ids],effort:"low|medium|high",skills:[names]}]}
+Optional skills: choose every candidate that materially improves each task, as many as needed.
+Skip merely overlapping or loosely related skills. An empty list is fine.
 Fewest tasks (usually 1-3). Merge related work. Split only for parallelism or different skills.
 Code writes implementation. For testable behavior add independent tests from requirements as a test task depending on code.
 needs_architect only for new multi-component architecture, major architecture change or critical irreversible decision.
-Kinds: """ + ", ".join(sorted(KINDS)) + "\nRequest: " + request + "\nFiles:\n" + files
+Kinds: """ + ", ".join(sorted(KINDS)) + "\nRequest: " + request + "\nSkills:\n" + candidates + "\nFiles:\n" + files
 
 
 def task(r, t, deps):

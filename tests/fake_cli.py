@@ -32,6 +32,7 @@ steps = data.get(provider, [])
 step = steps[i] if i < len(steps) else {"error": "unscripted call"}
 step = data.get(Path.cwd().name, step)
 start = time.time()
+skills = sorted(p.parent.name for p in Path(".ork-skills").glob("*/SKILL.md") if p.is_file())
 if os.path.lexists(".env"):
     (scenario.parent / "leaked").touch()
 time.sleep(step.get("sleep", 0))
@@ -46,9 +47,10 @@ for folder, key in ((Path.cwd(), "write"), (scenario.parent/"project", "user")):
 text, error = step.get("text", "Bitti"), step.get("error")
 if not isinstance(text, str):
     text = json.dumps(text)
-record.write_text(json.dumps(dict(start=start, end=time.time(), prompt=prompt, args=args,
+record.write_text(json.dumps(dict(start=start, end=time.time(), prompt=prompt, args=args, skills=skills,
                                   cwd=Path.cwd().name)), encoding="utf8")
-usage = dict(input_tokens=11, output_tokens=5)
+usage = dict(input_tokens=11, output_tokens=5) | step.get("usage", {})
+print(step.get("stderr", ""), file=sys.stderr)
 if provider == "astra":
     print(json.dumps(dict(type="item.completed", item=dict(type="error", message="quota warning"))))
     print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=text))))

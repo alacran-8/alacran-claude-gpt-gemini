@@ -116,11 +116,12 @@ def parse(provider, out):
         if provider == "neon":
             message = e.get("response") or ""
             if e.get("status") != "SUCCESS":
-                error = str(e.get("error") or message or "ERROR")
+                error = str(e.get("error") or "ERROR")
         else:
-            message = e["result"]
+            message = e.get("result") if e.get("is_error") else e["result"]
             if e.get("is_error"):
-                error = str(message or "ERROR")
+                error = str(e.get("error") or message or "ERROR")
+                message = ""
     if not isinstance(message, str):
         raise ValueError("Geçersiz yanıt")
     return message, error, tokens
@@ -147,6 +148,7 @@ class Providers:
             model += "-" + effort
         start = time.monotonic()
         out = err = ""
+        code = 0
         r = Result()
         brief = neutral = None
         try:
@@ -166,18 +168,22 @@ class Providers:
             r.tokens_in = int(u.get("input_tokens", 0))
             r.tokens_cached = int(u.get("cached_input_tokens", u.get("cache_read_tokens",
                                   u.get("cache_read_input_tokens", 0))))
+            if provider == "claude":
+                r.tokens_in += int(u.get("cache_creation_input_tokens", 0)) + r.tokens_cached
             r.tokens_out = int(u.get("output_tokens", 0)) + int(u.get("thinking_tokens", 0))
             r.ok = not code and not failure
             if not r.ok:
-                r.error = failure + " " + err + (" " + out if code else "")
+                r.error = (failure + " " + err).strip() or f"Çıkış kodu {code}"
         except sp.TimeoutExpired as e:
             out, err = [(s.decode("utf-8", "replace") if isinstance(s, bytes) else s or "")
                         for s in [e.output, e.stderr]]
             r.error_kind, r.error = "timeout", "Zaman aşımı"
         except FileNotFoundError as e:
             r.error_kind, r.error = "missing", str(e)
-        except (ValueError, TypeError, AttributeError, KeyError, OSError) as e:
-            r.error = f"{e} {err} {out}"
+        except (ValueError, TypeError, AttributeError, KeyError, OSError):
+            # A failing CLI may print a plain diagnostic instead of its JSON protocol.
+            plain = out if code and not re.search(r'^\s*[{"\[]', out, re.M) else ""
+            r.error = (err + " " + plain).strip() or "Geçersiz sağlayıcı yanıtı"
         finally:
             if brief:
                 brief.unlink(missing_ok=True)

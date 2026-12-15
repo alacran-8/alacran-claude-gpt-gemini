@@ -6,16 +6,19 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from . import skills
 from .config import config, home, locked, run
 from .engine import Engine
-from .gitops import Git
+from .gitops import Git, MANIFEST
+from .prompts import READ
 from .providers import Providers, BINS, binary, usage
 from .store import Store
 
 CODES = dict(basarili=0, basarisiz=1, bekliyor=3, cakisma=4)
 KINDS = dict(kod="code", test="test", arastirma="research", belge="docs")
 HELP = """Kullanım
-  ork "istek" [--plan DOSYA | --tur kod|test|arastirma|belge] [--incelemesiz]
+  ork "istek" [--plan DOSYA | --tur kod|test|arastirma|belge] [--incelemesiz] [--skill AD ... | --skillsiz]
+  ork skill "metin"
   ork init
   ork durum
   ork devam [kimlik]
@@ -45,6 +48,11 @@ def report(g, db, r):
     phase = Engine.labels[r["phase"]]
     print(f"Durum: {status} ({r['id']}, {phase})" + (" (geri alındı)" if r.get("undone") else ""))
     print("Yapılanlar:", " ".join(", ".join(completed).split())[:200] or "yok")
+    for t in tasks:
+        if t.get("skills"):
+            print(f"Beceriler ({t['id']}):", ", ".join(t["skills"]))
+        if t["kind"] in READ and t["status"] == "basarili":
+            print("Rapor:", (db.path/"runs"/r["id"]/f"report-{t['id']}.md").resolve())
     rows = db.sql("SELECT provider,count(*),sum(tokens_in),sum(tokens_cached),sum(tokens_out) "
                   "FROM calls WHERE run=? GROUP BY provider", r["id"])
     print("Modeller (çağrı, giriş/önbellek/çıkış):", ", ".join(
@@ -52,6 +60,8 @@ def report(g, db, r):
     print("Testler:", r["tests"])
     print("Kalan sorunlar:", " ".join(", ".join(issues).split())[:350] or "yok")
     print(f"Değişen dosyalar ({len(names)}):", ", ".join(names[:8]).replace("\n", " ")[:300] or "yok")
+    if r.get("applied") and MANIFEST.intersection(names):
+        print("Bağımlılıklar değişti. Proje dizininde bağımlılıkları kurmanız gerekiyor.")
     return CODES[status]
 
 
@@ -95,8 +105,13 @@ def dispatch(g, db, args):
         r = db.get(args.id)
         g.bind(r["id"])
         if cmd == "devam":
-            if r["status"] != "bekliyor" or r["phase"] == "done":
+            if r["status"] not in ("bekliyor", "basarisiz") or r["phase"] == "done":
                 raise ValueError("Sürdürülebilir bir çalışma yok")
+            if r["status"] == "basarisiz":
+                r.update(fixes=0, failures={}, status="bekliyor")
+                if r["issues"]:
+                    r["issues"].pop()  # The previous failure remains in events.
+                db.save(r)
             Engine(g, db, cfg, r).execute()
         elif cmd in ("uygula", "geri-al"):
             undo = cmd == "geri-al"
@@ -119,7 +134,8 @@ def dispatch(g, db, args):
         elif args.tur:
             plan = dict(summary=cmd, needs_architect=False, question="", tasks=[
                 dict(id="1", title=cmd, prompt=cmd, kind=KINDS[args.tur], files=[], deps=[], effort="medium")])
-        r = Engine.new(g, db, cfg, cmd, plan, cfg["review"] and not args.incelemesiz).execute()
+        r = Engine.new(g, db, cfg, cmd, plan, cfg["review"] and not args.incelemesiz,
+                       args.skill, args.skillsiz).execute()
     return report(g, db, r)
 
 
@@ -133,11 +149,25 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--plan", type=Path)
     group.add_argument("--tur", choices=KINDS)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--skill", action="append", default=[], metavar="AD")
+    group.add_argument("--skillsiz", action="store_true")
     parser.add_argument("--incelemesiz", action="store_true")
     parser.add_argument("--canli", action="store_true")
     args = parser.parse_args(argv)
     try:
         home().mkdir(parents=True, exist_ok=True)
+        if args.request == "skill":
+            if not args.id:
+                raise ValueError("Beceri araması için metin gerekli")
+            cwd = Path.cwd()
+            root = next((p for p in (cwd, *cwd.parents) if (p/".git").exists()), cwd)
+            matches = list(skills.ranked(skills.index(config(root)), args.id))
+            for s, score, _ in matches:
+                print(f"{s.name} ({score:.2f})", " ".join(s.description.split())[:120])
+            if not matches:
+                print("Uygun beceri bulunamadı.")
+            return 0
         with tempfile.TemporaryDirectory(dir=home()) as tmp:
             g = Git(Path.cwd(), Path(tmp), args.request not in ("durum", "rapor", "devam", "uygula", "geri-al"))
             db = Store(g.root)

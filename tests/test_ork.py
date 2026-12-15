@@ -44,6 +44,7 @@ class Repo(unittest.TestCase):
         self.home = self.base / "home"
         self.scenario = self.base / "scenario.json"
         self.env = dict(os.environ, PYTHONPATH=str(ROOT), ORK_HOME=str(self.home),
+                        ORK_CLAUDE_HOME=str(self.base/"claude"),
                         ORK_CODEX_BIN=FAKE, ORK_AGY_BIN=FAKE, ORK_CLAUDE_BIN=FAKE,
                         FAKE_SCENARIO=str(self.scenario), XDG_CONFIG_HOME=str(self.base),
                         OPENAI_API_KEY="forbidden", CLAUDE_CODE_ENTRYPOINT="forbidden",
@@ -124,6 +125,41 @@ class Repo(unittest.TestCase):
         self.call("do", "--tur", "kod")
         self.assertFalse((self.base/"astra-1.json").exists())
         self.assertEqual((self.root/"ok").read_text(), "again")
+
+    def test_skills_in_worktree_only(self):
+        src = self.base/"claude/skills"
+        for name in ("layout", "motion", "colors", "typography"):
+            (src/name).mkdir(parents=True)
+            (src/name/"SKILL.md").write_text(f"---\nname: {name}\ndescription: {name} guide\n---")
+        self.script(astra=[QUOTA], neon=[write(ok="done")])
+        output = self.call("layout motion colors typography", "--tur", "kod")
+        for provider in ("astra", "neon"):
+            self.assertEqual(self.record(provider, 0)["skills"], ["colors", "layout", "motion", "typography"])
+        self.assertIn("Beceriler (1)", output)
+        rid = self.sql("SELECT id FROM runs")[0][0]
+        self.assertNotIn(b".ork-skills", self.git("ls-tree", "-r", f"refs/ork/{rid}/result"))
+        self.assertFalse((self.root/".ork-skills").exists())
+
+    def test_force_added_skill_is_never_published(self):
+        self.home.mkdir()
+        with patch.dict(os.environ, self.env), tempfile.TemporaryDirectory(dir=self.home) as tmp:
+            g = Git(self.root, Path(tmp))
+            g.bind("forced")
+            g.snapshot()
+            try:
+                g.checkout(g.int)
+                folder = g.int/".ork-skills/sample"
+                folder.mkdir(parents=True)
+                (folder/"SKILL.md").write_text("private")
+                g.git(g.int, "add", "-f", ".ork-skills")
+                (g.int/"ok").write_text("yes")
+                self.assertTrue(g.commit(g.int, "result"))
+                self.assertEqual(list(g.changes()), ["ok"])
+                self.assertNotIn(".ork-skills", g.git(g.int, "diff", "HEAD^", "HEAD"))
+                self.assertEqual(g.apply(), [])
+                self.assertFalse((self.root/".ork-skills").exists())
+            finally:
+                g.cleanup()
 
     def test_resume(self):
         self.script(astra=[write(a="one"), QUOTA, write(b="two")], neon=[QUOTA])
@@ -348,6 +384,14 @@ class Units(unittest.TestCase):
                 time.sleep(.05)
             self.assertLess(time.monotonic() - started, 5)
             self.assertFalse(alive(pid))
+
+    def test_launcher_python_settings_do_not_leak(self):
+        from ork.config import environment
+        root = str(Path(__file__).resolve().parents[1])
+        with patch.dict(os.environ, PYTHONSAFEPATH="1", PYTHONPATH=os.pathsep.join([root, "kept"])):
+            env = environment()
+        self.assertNotIn("PYTHONSAFEPATH", env)
+        self.assertEqual(env["PYTHONPATH"], "kept")
 
     def test_lock(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -6,8 +6,9 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from datetime import date
+from functools import cached_property
 
-from . import checks, prompts
+from . import checks, prompts, skills
 from .config import cancel
 from .providers import Providers
 
@@ -30,13 +31,22 @@ class Engine:
         self.deadline = time.time() + cfg["wait_for_quota_minutes"] * 60
 
     @classmethod
-    def new(cls, g, db, cfg, request, plan, review):
+    def new(cls, g, db, cfg, request, plan, review, forced=(), disabled=False):
         r = dict(id=uuid.uuid4().hex[:12], request=request, plan=plan, review=review,
+                 forced=forced, disabled=disabled,
                  phase="plan", status="bekliyor", issues=[], tests="çalıştırılmadı", fixes=0)
         obj = cls(g, db, cfg, r)
         g.snapshot()
         db.save(r)
         return obj
+
+    @cached_property
+    def catalog(self):
+        return {} if self.r.get("disabled") else skills.index(self.cfg)
+
+    def selected(self, tasks):
+        keys = dict.fromkeys(n.casefold() for t in tasks for n in t.get("skills", []))
+        return [self.catalog[k] for k in keys if k in self.catalog]
 
     def save(self, **values):
         self.r.update(values)
@@ -71,7 +81,10 @@ class Engine:
         return res.text if res.ok else None
 
     def planning(self):
-        prompt = prompts.planner(self.r["request"], prompts.repo_map(self.g, self.db))
+        request = self.r["request"]
+        candidates = "\n".join(s.name + ": " + " ".join(s.description.split())[:120]
+                               for s, _, _ in skills.ranked(self.catalog, request))
+        prompt = prompts.planner(request, prompts.repo_map(self.g, self.db), candidates)
         attempted = set()
         error = ""
         while True:
@@ -83,7 +96,7 @@ class Engine:
                     if text is None:
                         break
                     try:
-                        return prompts.validate(json.loads(text))
+                        return prompts.validate(prompts.model_json(text))
                     except (ValueError, KeyError, TypeError) as e:
                         error = "\nCorrect invalid plan: " + str(e)[:200]
                 if provider not in self.db.cooldowns():
@@ -93,7 +106,14 @@ class Engine:
 
     def plan(self):
         r, g = self.r, self.g
-        plan = prompts.validate(r["plan"]) if r["plan"] is not None else self.planning()
+        supplied = r["plan"] is not None
+        plan = prompts.validate(r["plan"]) if supplied else self.planning()
+        for t in plan["tasks"]:
+            text = r["request"]
+            if supplied:
+                text += "\n" + t["title"] + "\n" + t["prompt"]
+            t["skills"] = skills.select(self.catalog, text, r.get("forced", []),
+                                        t.get("skills") if supplied else t.get("skills", []))
         research = all(t["kind"] in prompts.READ for t in plan["tasks"])
         self.save(plan=plan, summary=plan["summary"], research=research)
         for t in plan["tasks"]:
@@ -130,7 +150,7 @@ class Engine:
                 if advice is not None or "astra" not in choices:
                     break
                 res = None if "claude" in self.db.cooldowns() else self.api.call(
-                    "claude", "advice", "Advise on this failed task:\n"+prompt, p)
+                    "claude", "advice", "Advise on this failed task:\n"+prompt, g.int)
                 advice = res.text[:1000] if res and res.ok else ""
                 prompt += "\nAdvice: " + advice
                 provider = "astra"
@@ -139,11 +159,13 @@ class Engine:
             try:
                 key = ""
                 if read:
-                    key = "research:" + hashlib.sha256(prompt.encode()).hexdigest() + \
+                    data = prompt + json.dumps(t.get("skills", []))
+                    key = f"research:{date.today()}:" + hashlib.sha256(data.encode()).hexdigest() + \
                         g.git(p, "rev-parse", "HEAD^{tree}")
                 text = self.db.cache(key) if read else None
                 if text is None:
-                    res = self.api.call(provider, "task", prompt, p, t["effort"], read)
+                    with skills.deliver(p, self.selected([t])) as instructions:
+                        res = self.api.call(provider, "task", prompt + instructions, p, t["effort"], read)
                     if not res.ok and res.reset_at:
                         continue
                     attempts[provider] += 1
@@ -218,11 +240,18 @@ class Engine:
         g, r = self.g, self.r
         if r["fixes"] >= 8:
             raise RuntimeError("Düzeltme sınırına ulaşıldı")
-        self.available([provider])
         stats = g.git(g.int, "diff", "--stat", g.ref+"base", "HEAD")[-2500:]
         prompt = f"Fix: {detail}\nRequest: {r['summary']}\n{stats}\n{r.get('guard','')}\n{prompts.RULES}"
+        order = [provider, "neon" if provider == "astra" else "astra"]
+        selected = self.selected(self.db.tasks(self.rid))
+        while True:
+            provider = self.available(order)[0]
+            with skills.deliver(g.int, selected) as instructions:
+                res = self.api.call(provider, "fix", prompt + instructions, g.int, "medium", False)
+            if not res.reset_at:
+                break
+            g.checkout(g.int, deps=False)
         self.save(fixes=r["fixes"]+1, guard="")
-        res = self.api.call(provider, "fix", prompt, g.int, "medium", False)
         try:
             if res.ok and g.commit(g.int, "ork fix", checks.guard):
                 written = r.setdefault("fix_lines", {})
@@ -254,11 +283,46 @@ class Engine:
             if count == 4:
                 diagnosis = self.readonly("claude", "diagnosis", "Diagnose:\n" + failure)
                 failure += "\nDiagnosis: " + (diagnosis or "")[:1000]
-            if provider in self.db.cooldowns() and count < 4:
-                provider = self.available(["astra", "neon"])[0]
             self.fix(provider, failure)
             counts[sig] = count + 1
             self.save()
+
+    def review_diff(self, start):
+        g = self.g
+        args = ("--no-renames", start, "HEAD", "--", ".", *[":(exclude)"+x for x in prompts.LOCKS])
+        diff = g.git(g.int, "diff", "--no-ext-diff", *args)
+        if len(diff) <= 60000:
+            return diff
+        head = diff[:60000]
+        names = g.git(g.int, "diff", "--name-only", "-z", *args).rstrip("\0").split("\0")
+        first = head.count("\ndiff --git ")
+        return head + "\nDiff truncated. Read these remaining changed files in your worktree:\n" + \
+            "\n".join(names[first:])
+
+    def get_review(self, preferred, prompt):
+        order = [preferred, "astra" if preferred == "neon" else "neon"]
+        failed = set()
+        while True:
+            choices = [k for k in self.available(order) if k not in failed]
+            if not choices:
+                raise RuntimeError("inceleme yapılamadı")
+            provider = choices[0]
+            for attempt in range(1 if failed else 2):
+                raw = self.readonly(provider, "review", prompt + ("\nCorrect invalid JSON." if attempt else ""))
+                if raw is None:
+                    break
+                try:
+                    review = prompts.model_json(raw)
+                    issues = review["issues"]
+                    if not isinstance(issues, list) or type(review["ok"]) is not bool or \
+                            not (review["ok"] or issues) or any(x["severity"] not in ("high", "medium", "low")
+                            or not isinstance(x["detail"], str) or not isinstance(x["file"], str) for x in issues):
+                        raise ValueError
+                    return provider, issues
+                except (ValueError, TypeError, KeyError):
+                    pass
+            if provider not in self.db.cooldowns():
+                failed.add(provider)
 
     def review(self):
         g, r = self.g, self.r
@@ -269,24 +333,21 @@ class Engine:
             return "apply"
         totals = {k: r.get("fix_lines", {}).get(k, 0) + sum(t["lines"] for t in tasks if t["provider"] == k)
                   for k in ("astra", "neon")}
-        provider = r.get("reviewer") or ("neon" if totals["astra"] >= totals["neon"] else "astra")
-        while r.get("review_step", 0) < 2:
-            step = r.get("review_step", 0)
-            diff = g.git(g.int, "diff", "--no-ext-diff", r.get("review_base", base), "HEAD",
-                         "--", ".", *[":(exclude)"+x for x in prompts.LOCKS])[:60000]
+        step = r.get("review_step", 0)
+        if step >= 2:
+            return "apply"
+        if r.get("pending_fix"):
+            provider, details = r["pending_fix"]
+        else:
+            preferred = r.get("reviewer") or ("neon" if totals["astra"] >= totals["neon"] else "astra")
+            diff = self.review_diff(r.get("review_base", base))
             prompt = ("Read only. Only real defects against request, including wrong or weakened tests. "
                       "Strict JSON {ok:boolean,issues:[{severity:high|medium|low,file,detail}]}. "
                       "Turkish details.\n" + r["request"] + "\n" + r.get("review_issues", "") + "\n" + diff)
-            raw = self.readonly(provider, "review", prompt)
-            try:
-                review = json.loads(raw)
-                issues = review["issues"]
-                if not isinstance(issues, list) or type(review["ok"]) is not bool or \
-                        not (review["ok"] or issues) or any(x["severity"] not in ("high", "medium", "low")
-                        or not isinstance(x["detail"], str) or not isinstance(x["file"], str) for x in issues):
-                    raise ValueError
-            except (ValueError, TypeError, KeyError):
-                raise RuntimeError("inceleme yapılamadı") from None
+            provider, issues = self.get_review(preferred, prompt)
+            note = "Bağımsız inceleme yapılamadı, aynı model inceledi"
+            if totals[provider] > sum(totals.values()) / 2 and note not in r["issues"]:
+                self.note(note)
             for x in issues:
                 if x["severity"] == "low" or step and x["severity"] == "medium":
                     self.note(x["file"] + ": " + x["detail"])
@@ -297,20 +358,21 @@ class Engine:
                 raw = self.readonly("claude", "decision", "Return JSON {accept:bool,instructions:string}\n"
                                     + r["summary"] + "\n" + details)
                 try:
-                    decision = json.loads(raw)
-                    if decision["accept"] is True:
-                        return "apply"
-                    if decision["accept"] is not False or not isinstance(decision["instructions"], str):
+                    decision = prompts.model_json(raw)
+                    if type(decision["accept"]) is not bool or not isinstance(decision["instructions"], str):
                         raise ValueError
+                    if decision["accept"]:
+                        return "apply"
                     details += "\n" + decision["instructions"]
                 except (TypeError, KeyError, ValueError):
                     raise RuntimeError("Yüksek risk için karar alınamadı") from None
-            before = g.git(g.int, "rev-parse", "HEAD")
-            if not self.fix("astra", details):
-                raise RuntimeError("İnceleme düzeltmesi başarısız")
-            self.save(review_step=step+1, review_base=before, review_issues=details, reviewer=provider)
-            return "check"
-        return "apply"
+            self.save(pending_fix=[provider, details])
+        before = g.git(g.int, "rev-parse", "HEAD")
+        if not self.fix("astra", details):
+            raise RuntimeError("İnceleme düzeltmesi başarısız")
+        self.save(review_step=step+1, review_base=before, review_issues=details, reviewer=provider,
+                  pending_fix=None)
+        return "check"
 
     def apply(self):
         conflicts = self.g.apply()

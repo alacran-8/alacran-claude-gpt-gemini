@@ -10,6 +10,9 @@ ork kontrol
 ork "İçe aktarmada boş satırları atla ve test ekle"
 ork "Kurulum kılavuzunu güncelle" --tur belge
 ork "Geçişi uygula" --plan plan.json --incelemesiz
+ork skill "Arayüz tasarımı ve animasyon"
+ork "Ana sayfayı düzenle" --skill frontend-design --skill typography
+ork "Yazım hatalarını düzelt" --skillsiz
 ork durum
 ork rapor [kimlik]
 ork devam [kimlik]
@@ -19,6 +22,8 @@ ork geri-al <kimlik>
 
 - `init` isteğe bağlıdır. Git deposu yoksa ork oluşturur. `kontrol --canli` her modele kısa bir gerçek istek gönderir.
 - `--tur kod|test|arastirma|belge` planlamayı atlar. `--plan` için JSON biçimi SPEC.md'de tanımlıdır. Araştırma raporları `.orkestra/runs/<kimlik>/` altındadır.
+- `devam` bekleyen veya başarısız çalışmayı kayıtlı aşamadan sürdürür. Başarısız çalışmada deneme hakları yenilenir ve tamamlanan görevler korunur.
+- `skill` model çağırmadan adayları ve puanlarını gösterir. ork, `~/.claude` altındaki kişisel becerileri, etkin eklentileri ve eşitlenen becerileri okur. Kaynak dizini `ORK_CLAUDE_HOME` ile, dışlama kalıplarını `skills_exclude` listesiyle değiştirebilirsiniz. `--skill` tekrarlanabilir. `--skillsiz` aktarımı kapatır. Seçilen beceriler yalnızca görev ve düzeltme sırasında geçici çalışma ağacına kopyalanır.
 - Çıkış kodları 0 başarı, 1 hata, 3 bekleme, 4 çakışma anlamına gelir. Kota açılınca `devam` ile sürdürün. Çakışmada önce yerel düzenlemelerinizi yedekleyin. Dosyaları başlangıç veya sonuç sürümüne getirdikten sonra `uygula` komutunu yineleyin.
 - Sonuç Git indeksine eklenmez. Geri alma, sonradan düzenlenmiş dosyaları korur. Başlangıç ve sonuç sürümleri `refs/ork/<kimlik>/base` ve `refs/ork/<kimlik>/result` altında tutulur.
 

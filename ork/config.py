@@ -9,6 +9,10 @@ from contextlib import contextmanager
 
 DEFAULTS = dict(max_parallel=3, timeout=1800, check_timeout=1800, checks=[],
                 wait_for_quota_minutes=330, review=True,
+                skills_exclude=("codex-devret gemini-devret test-devret lider yonet caveman* cavecrew* "
+                                "ponytail-help ponytail-gain find-skills using-agent-skills setup-claude "
+                                "import-memory consolidate-memory explain-usage morning built-in-browser "
+                                "chrome-browser computer-use update-config keybindings-help loop schedule").split(),
                 models=dict(astra="gpt-6.3-astra", neon="gemini-4-neon", claude="claude-opus-5-5"))
 TEXT = dict(encoding="utf-8", errors="replace")
 _children = set()
@@ -39,11 +43,17 @@ def config(root):
 
 
 def environment():
-    return {k: v for k, v in os.environ.items()
-            if not k.upper().endswith(("_API_KEY", "_AUTH_TOKEN"))
-            and (not k.upper().startswith("CLAUDE") or k.upper() == "CLAUDE_CONFIG_DIR")
-            and (not k.upper().startswith("GIT_") or k.upper().startswith("GIT_CONFIG_"))
-            } | {"PYTHONIOENCODING": "utf-8"}
+    env = {k: v for k, v in os.environ.items()
+           if not k.upper().endswith(("_API_KEY", "_AUTH_TOKEN"))
+           and (not k.upper().startswith("CLAUDE") or k.upper() == "CLAUDE_CONFIG_DIR")
+           and (not k.upper().startswith("GIT_") or k.upper().startswith("GIT_CONFIG_"))
+           and k.upper() != "PYTHONSAFEPATH"}
+    # The launcher's own import settings must not change how project checks import.
+    root = Path(__file__).resolve().parents[1]
+    paths = [p for p in env.pop("PYTHONPATH", "").split(os.pathsep) if p and Path(p).resolve() != root]
+    if paths:
+        env["PYTHONPATH"] = os.pathsep.join(paths)
+    return env | {"PYTHONIOENCODING": "utf-8"}
 
 
 def kill(proc):

@@ -24,6 +24,7 @@ dist-cache/
 .ruff_cache/
 .orkestra/
 .ork-brief.md
+.ork-skills
 """
 DEPS = ("node_modules", ".venv")
 MANIFEST = {"package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "npm-shrinkwrap.json"}
@@ -36,8 +37,8 @@ def link(p):
 
 def excluded(name):
     *dirs, file = name.lower().split("/")
-    return (any(d in (*DEPS, ".orkestra", "__pycache__", "dist-cache") for d in dirs)
-            or file in (".env", ".ork-brief.md", ".orkestra", *DEPS)
+    return (any(d in (*DEPS, ".orkestra", ".ork-skills", "__pycache__", "dist-cache") for d in dirs)
+            or file in (".env", ".ork-brief.md", ".orkestra", ".ork-skills", *DEPS)
             or file.startswith(".env.") and file != ".env.example"
             or file.startswith("id_rsa") or file.endswith((".pem", ".key")))
 
@@ -138,6 +139,11 @@ class Git:
 
     def stage(self, p, **env):
         self.git(p, "add", "-u", **env)
+        # Ignore rules do not affect tracked or force-added files.
+        staged = self.git(p, "ls-files", "-z", "--", ":(icase,glob)**/.ork-skills",
+                          ":(icase,glob)**/.ork-skills/**", **env)
+        if staged:
+            self.git(p, "update-index", "--force-remove", "-z", "--stdin", data=staged.encode(), **env)
         names = self.git(p, "ls-files", "--others", "--exclude-standard", "-z", **env)
         paths = [n for n in names.split("\0") if n and not excluded(n)]
         if paths:

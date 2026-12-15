@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .config import run
-from .gitops import detach, junctions, MANIFEST
+from .gitops import detach, junctions
 
 NPM = "npm.cmd" if os.name == "nt" else "npm"
 
@@ -35,15 +35,27 @@ def commands(g, cfg):
         if ("[tool.ruff" in settings or any((p/n).exists() for n in ("ruff.toml", ".ruff.toml"))) \
                 and shutil.which("ruff"):
             yield ["ruff", "check", "."]
-        pytest = any(Path(n).name in ("conftest.py", "pytest.ini") for n in names) or \
+        pytest = any(Path(n).name in ("conftest.py", "pytest.ini", ".pytest.ini") for n in names) or \
             "pytest" in settings or any(n.endswith(".py") and (p/n).is_file() and
-            re.search(rb"(?:from|import)\s+pytest\b", (p/n).read_bytes()[:64000]) for n in names)
-        yield ["pytest"] if pytest and shutil.which("pytest") else [sys.executable, "-m", "unittest", "discover"]
+            re.search(rb"^\s*(?:from|import)\s+pytest\b|^(?:async )?def test_\w+\(", (p/n).read_bytes()[:64000], re.M)
+            for n in names)
+        if pytest:
+            # Missing pytest must fail in the same interpreter that runs the checks.
+            yield [sys.executable, "-m", "pytest"]
+        else:
+            discover = [sys.executable, "-m", "unittest", "discover"]
+            yield discover
+            if (p/"tests").is_dir() and not (p/"tests/__init__.py").exists():
+                yield [*discover, "-s", "tests"]
+    has_test = False
     if (p/"package.json").is_file():
         scripts = json.loads((p/"package.json").read_text("utf-8-sig")).get("scripts", {})
         for name in ("lint", "typecheck", "build", "test"):
             if name in scripts and "no test specified" not in scripts[name].lower():
                 yield [NPM, "run", name]
+                has_test |= name == "test"
+    if not has_test and any(n.endswith((".test.js", ".test.mjs")) for n in names):
+        yield ["node", "--test"]
     for marker, cmd in [("Cargo.toml", ["cargo", "test"]), ("go.mod", ["go", "test", "./..."]),
                         ("*.sln", ["dotnet", "test"]), ("*.csproj", ["dotnet", "test"])]:
         if any(p.glob(marker)):
@@ -68,6 +80,7 @@ def signature(text):
 
 def check(g, providers):
     results = []
+    unittest_found = None
     try:
         for cmd in commands(g, providers.cfg):
             argv = list(cmd)
@@ -81,10 +94,16 @@ def check(g, providers):
             label = " ".join(cmd)
             providers.log("check", label + "\n" + output)
             empty = (code in (0, 5) and re.search(r"Ran 0 tests\b", output)) or \
-                (code == 5 and any(Path(s).stem == "pytest" for s in cmd))
+                (code == 5 and any(Path(s).stem == "pytest" for s in cmd)) or \
+                (not code and cmd == ["node", "--test"] and "# tests 0" in output)
+            if "unittest" in cmd and "discover" in cmd and (not code or empty):
+                unittest_found = bool(unittest_found) or not empty
+                continue
             results.append("test yok" if empty else "başarısız" if code else "geçti")
             if code and not empty:
                 return "başarısız", (label[:500] + "\n" + excerpt(output))[:4000]
+        if unittest_found is not None:
+            results.append("geçti" if unittest_found else "test yok")
         return ("test yok" if "test yok" in results or not results else "geçti"), ""
     finally:
         detach(g.int)
