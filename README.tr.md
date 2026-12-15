@@ -24,7 +24,7 @@ Claude:  (kendisi karar verir ve çalıştırır)
 
 - **Claude kendisi karar verir ve otomatik çalıştırır.** Komut yazman ya da "ekibi kullan" demen gerekmez. Orta ve büyük kod işlerini ekibe verir. Soruları ve küçük işleri, birkaç dosyaya dokunsa bile, kendisi halleder, çünkü ekibi başlatmak kota harcar. Emin değilse işi kendisi yapar.
 - **Bütün işin tek lideri var.** Mimariye Claude karar verir, işi dağıtır ve sonucu sana anlatır. Üç modelle değil, tek modelle konuşursun.
-- **Claude kotan daha uzun gider.** Claude token'ı kod yazmaya ya da beklemeye değil, kararlara harcar. Süreci Python izler.
+- **Claude kotan daha uzun gider.** Claude token'ı kod yazmaya ya da beklemeye değil, kararlara harcar. Süreci Python izler. [Tahminimiz](#tahmini-tasarruf), orta boy bir işte Claude tarafında yaklaşık %70-90 daha az token.
 - **Kota bitince iş durmaz.** ChatGPT'nin kotası biterse Gemini devralır, tersi de geçerlidir. İkisi de bittiyse çalışma bekler ve sonra sürdürebilirsin.
 - **İşi ikinci bir model denetler.** Kodun çoğunu yazan model, öbürü kullanılamaz durumda değilse kendi işini incelemez. Öyle olursa rapor bunu yazar.
 - **Görevler aynı anda yürür.** Plan önce parçaların nasıl birleşeceğini belirler, kod ve testler aynı anda yazılır.
@@ -45,6 +45,24 @@ Claude:  (kendisi karar verir ve çalıştırır)
 | **Yarıda kesilince** | Nerede kalındığını yeniden anlatman gerekir | Her aşama diskte kayıtlıdır, `ork devam` sürdürür |
 
 Kısacası düşünmek gereken işi yapay zeka, kesin kuralı olan işi Python yapar. Python kodun iyi olup olmadığını anlamaz. Onun için testler ve ikinci modelin incelemesi vardır. Projende hiç test yoksa güvence de zayıflar.
+
+### Tahmini tasarruf
+
+Bu sayılar ölçüm değil, kaba hesaptır. `ork`u, Claude'un ChatGPT ve Gemini'yi sohbetle kendisinin yönetmesiyle karşılaştırır.
+
+| İş | Claude token'ında tahmini değişim |
+| --- | --- |
+| Orta boy kod işi | Yaklaşık %70-90 daha az |
+| Küçük iş ya da soru | Kazanç yok, bu yüzden Claude `ork` olmadan yapar |
+
+Claude her turda konuşmayı baştan okur. Hesap, tur başına yaklaşık 40.000 token varsayar:
+
+| İşi kim yönetiyor | Claude'un tur sayısı | Claude'un okuduğu token |
+| --- | --- | --- |
+| Claude, sohbetle | 15-30 | 600.000-1.200.000 |
+| `ork` | 3-4 | 120.000-160.000 |
+
+Bu tekrar okumanın çoğu daha ucuz olan önbellekten gelir, o yüzden kotandaki kazanç token sayısındakinden düşük olabilir. ChatGPT ve Gemini tarafında belirgin bir kazanç bekleme: plan, test ve inceleme onların kotasından yer.
 
 ## Nasıl çalışır
 

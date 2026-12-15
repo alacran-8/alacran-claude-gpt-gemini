@@ -24,7 +24,7 @@ Claude:  (decides on its own and runs)
 
 - **Claude decides and runs it automatically.** You do not type commands or say "use the team". Claude gives the team medium and large code work. It handles questions and small work itself, even across several files, because starting the team costs quota. If it is unsure, it does the work itself.
 - **One lead for the whole job.** Claude decides the architecture, hands out the work and tells you the result. You talk to one model, not three.
-- **Your Claude quota lasts longer.** Claude spends tokens on decisions, not on typing code or waiting. Python watches the process.
+- **Your Claude quota lasts longer.** Claude spends tokens on decisions, not on typing code or waiting. Python watches the process. Our [estimate](#estimated-saving) is about 70-90% fewer Claude tokens on a medium job.
 - **Work goes on when a quota runs out.** If ChatGPT is out, Gemini takes over, and the other way round. If both are out, the run waits and you can resume it.
 - **A second model checks the work.** The model that wrote most of the code does not review it, unless the other one is unavailable. The report says so when that happens.
 - **Tasks run at the same time.** The plan fixes how the parts fit together first, so code and tests can be written in parallel.
@@ -45,6 +45,24 @@ The three AIs could also talk to each other directly. Then every message, every 
 | **Interrupted** | You explain again where things were | Every stage is saved on disk, and `ork devam` resumes it |
 
 In short, AI does the work that needs thinking, and Python does the work that has exact rules. Python cannot tell whether code is good. The tests and the second model's review are there for that. If your project has no tests, that safety net is weaker.
+
+### Estimated saving
+
+These numbers are a rough calculation, not a measurement. They compare `ork` with Claude directing ChatGPT and Gemini itself through chat.
+
+| Job | Estimated change in Claude tokens |
+| --- | --- |
+| Medium code job | About 70-90% fewer |
+| Small job or question | No saving, so Claude does it without `ork` |
+
+Claude reads the conversation again on every turn. The estimate assumes about 40,000 tokens per turn:
+
+| Who directs the job | Claude turns | Tokens Claude reads |
+| --- | --- | --- |
+| Claude, through chat | 15-30 | 600,000-1,200,000 |
+| `ork` | 3-4 | 120,000-160,000 |
+
+Most of that repeated reading comes from the cache, which is cheaper, so your quota may shrink by less than the token count suggests. Do not expect a clear saving on the ChatGPT and Gemini side: planning, tests and review use their quota.
 
 ## How it works
 
