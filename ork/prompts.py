@@ -93,7 +93,7 @@ def repo_map(g, db):
 def planner(request, files, candidates=""):
     return """Read only. Return strict JSON only. Turkish summary and titles.
 {summary,needs_architect:boolean,question,tasks:[{id,title,kind,prompt,files:[globs],deps:[ids],effort:"low|medium|high",skills:[names]}]}
-Optional skills: choose every candidate that materially improves each task, as many as needed.
+Optional skills: from all names, choose every one that materially improves each task, as many as needed.
 Skip merely overlapping or loosely related skills. An empty list is fine.
 Fewest tasks (usually 1-3). Merge related work. Split only for parallelism or different skills.
 Code writes implementation. For testable behavior add independent tests from requirements as a test task depending on code.

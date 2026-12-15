@@ -82,8 +82,10 @@ class Engine:
 
     def planning(self):
         request = self.r["request"]
+        # Keywords miss Turkish requests for English skills, so the planner gets every name as well.
         candidates = "\n".join(s.name + ": " + " ".join(s.description.split())[:120]
-                               for s, _, _ in skills.ranked(self.catalog, request))
+                               for s, _, _ in list(skills.ranked(self.catalog, request))[:40])
+        candidates += "\nAll names: " + " ".join(s.name for s in self.catalog.values())
         prompt = prompts.planner(request, prompts.repo_map(self.g, self.db), candidates)
         attempted = set()
         error = ""

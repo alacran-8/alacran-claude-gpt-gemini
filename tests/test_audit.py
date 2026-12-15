@@ -293,6 +293,7 @@ class Skills(Local):
                          {"security-check", "move", "graphs", "deck"})
         self.assertEqual(skills.select(catalog, "Bir yemek tarifi yaz", []), [])
         self.assertEqual(skills.select(catalog, "Lütfen /SQL-tools kullan", []), ["sql-tools"])
+        self.assertEqual(skills.select(catalog, "Please move the kitchen", [], []), [])
         self.assertEqual(skills.select(catalog, "yemek", ["deck", "move", "DECK"]), ["deck", "move"])
         with redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(["skill", "güvenlik"]), 0)
@@ -307,18 +308,19 @@ class Skills(Local):
         self.assertEqual(skills.select(catalog, "arayüz tasarımı", []), ["a-guide"])
         self.assertEqual(set(skills.select(catalog, "a-guide b-guide", [])), {"a-guide", "b-guide"})
 
-    def test_planner_drops_invented_and_non_candidate(self):
+    def test_planner_drops_invented_and_may_pick_any_name(self):
         self.skill("layout", "frontend design " + "a"*180)
         self.skill("db-guide", "sql queries")
         self.skill("special", "marine biology")
         self.engine.save(plan=None, request="arayüz tasarımı /special")
         self.script(neon=[{"text": plan(task() | {"skills": ["layout", "fake", "db-guide"]})}])
         self.engine.plan()
-        self.assertEqual(self.db.tasks(self.engine.rid)[0]["skills"], ["special", "layout"])
+        self.assertEqual(self.db.tasks(self.engine.rid)[0]["skills"], ["special", "layout", "db-guide"])
         prompt = self.record("neon")["prompt"]
         self.assertIn("layout: frontend design", prompt)
         self.assertNotIn("a"*121, prompt)
-        self.assertNotIn("db-guide", prompt)
+        self.assertNotIn("sql queries", prompt)
+        self.assertIn("db-guide", prompt)
         with self.assertRaises(ValueError):
             prompts.validate(plan(task() | {"skills": "layout"}))
 

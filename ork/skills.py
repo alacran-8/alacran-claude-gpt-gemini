@@ -162,7 +162,9 @@ def ranked(catalog, text, auto=False):
     matches = []
     request = fold(text)
     for s, name, desc in docs:
-        explicit = bool(re.search(r"(?<![\w-])" + re.escape(fold(s.name)) + r"(?![\w-])", request))
+        # Bare one-word names such as "design" are ordinary words; they need a slash to count as a command.
+        slash = "/?" if "-" in s.name else "/"
+        explicit = bool(re.search(r"(?<![\w-])" + slash + re.escape(fold(s.name)) + r"(?![\w-])", request))
         # A single request word contributes once, even if several synonyms match.
         score = sum(max(((3 if w in name else 1) * (1 + math.log((len(docs)+1)/(freq[w]+1)))
                          for w in group & (name | desc)), default=0) for group in query)
@@ -188,7 +190,9 @@ def select(catalog, text, forced, chosen=None):
             raise ValueError("Beceri bulunamadı: " + key)
     selected = [s.name for s, _, explicit in matches
                 if chosen is None or explicit or s.name.casefold() in names | required]
-    return list(dict.fromkeys(selected + [catalog[n.casefold()].name for n in forced]))
+    # The planner sees every name, so its choice may lie outside the keyword matches.
+    return list(dict.fromkeys(selected + [catalog[n.casefold()].name for n in [*(chosen or []), *forced]
+                                          if n.casefold() in catalog]))
 
 
 def copy_skill(skill, dst):
