@@ -20,14 +20,6 @@ Claude:  (decides on its own and runs)
 
 [Install](#install) · [Why Python](#why-python-sits-in-the-middle) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
-## Türkçe özet
-
-Ne istediğini Claude'a söylersin. Claude işi yönetir, planı ve testleri Gemini'ye, kodu ChatGPT'ye yaptırır. Aradaki işleri Python yürütür, böylece Claude kotan daha uzun gider. Küçük işleri Claude kendisi yapar.
-
-Kurmak için Claude Code'a şunu yaz: `https://github.com/alacran-8/alacran-claude-gpt-gemini linkini kur`
-
-**[Türkçe anlatımın tamamı](README.tr.md)**
-
 ## Why use it
 
 - **Claude decides and runs it automatically.** You do not type commands or say "use the team". Claude gives the team medium and large code work. It handles questions and small work itself, even across several files, because starting the team costs quota. If it is unsure, it does the work itself.
