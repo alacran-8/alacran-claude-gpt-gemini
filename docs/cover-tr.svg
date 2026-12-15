@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 450" role="img" aria-label="Tek istek ork'a gider. Gemini plan yapar ve test yazar, ChatGPT kodu yazar, Claude yalnızca gerekirse karar verir. Kontrol edilmiş değişiklik projene uygulanır.">
+<rect width="912" height="450" rx="14" fill="#14181d"/>
+<text x="40" y="66" font-size="38" fill="#f2f0ea" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">alacran-claude-gpt-gemini</text>
+<text x="40" y="102" font-size="21" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Tek istek, üç yapay zekâ aboneliği, test edilmiş tek sonuç.</text>
+<path d="M244 256C290 256 290 176 336 176M620 176C664 176 664 256 708 256" fill="none" stroke="#8ab8ff" stroke-width="3" stroke-linecap="round"/>
+<path d="M244 256C290 256 290 256 336 256M620 256C664 256 664 256 708 256" fill="none" stroke="#74d3a5" stroke-width="3" stroke-linecap="round"/>
+<path d="M244 256C290 256 290 336 336 336M620 336C664 336 664 256 708 256" fill="none" stroke="#f2a07b" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 8"/>
+<rect x="40" y="186" width="204" height="140" rx="10" fill="#1f252c" stroke="#3a434d"/>
+<text x="58" y="218" font-size="20" fill="#f2f0ea" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">İsteğin</text>
+<text x="58" y="250" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace">ork "Boş satırları</text>
+<text x="58" y="275" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> atla ve test</text>
+<text x="58" y="300" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> ekle"</text>
+<rect x="336" y="143" width="284" height="66" rx="10" fill="#1f252c" stroke="#8ab8ff" stroke-width="2"/>
+<text x="356" y="172" font-size="22" fill="#8ab8ff" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Gemini</text>
+<text x="356" y="197" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">plan yapar, test yazar</text>
+<rect x="336" y="223" width="284" height="66" rx="10" fill="#1f252c" stroke="#74d3a5" stroke-width="2"/>
+<text x="356" y="252" font-size="22" fill="#74d3a5" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">ChatGPT</text>
+<text x="356" y="277" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">kodu yazar</text>
+<rect x="336" y="303" width="284" height="66" rx="10" fill="#1f252c" stroke="#f2a07b" stroke-width="2"/>
+<text x="356" y="332" font-size="22" fill="#f2a07b" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude</text>
+<text x="356" y="357" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">gerekirse karar verir</text>
+<rect x="708" y="186" width="164" height="140" rx="10" fill="#f2f0ea"/>
+<text x="726" y="218" font-size="20" fill="#14181d" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Projen</text>
+<text x="726" y="250" font-size="18" fill="#3b424a" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">kontrol edilmiş,</text>
+<text x="726" y="275" font-size="18" fill="#3b424a" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">incelenmiş,</text>
+<text x="726" y="300" font-size="18" fill="#3b424a" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">geri alınabilir</text>
+<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Sırayı, kontrolleri, yeniden denemeyi ve birleştirmeyi küçük bir Python programı yürütür.</text>
+</svg>

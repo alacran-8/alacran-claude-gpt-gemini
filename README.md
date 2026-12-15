@@ -1,30 +1,83 @@
+![One request goes to ork. Gemini plans and writes tests, ChatGPT writes the code, Claude decides only if needed. The checked change lands in your project.](docs/cover-en.svg)
+
 # alacran-claude-gpt-gemini
 
-[Türkçe](README.tr.md)
+**English** | [Türkçe](README.tr.md)
 
-One command, three AI subscriptions. `ork` is a small Python program that splits a coding request between ChatGPT (Codex CLI), Gemini (Antigravity CLI) and Claude (Claude Code), tests the result and applies it to your project.
+[![License: MIT](https://img.shields.io/badge/license-MIT-2f7d5b)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
+![Windows 11](https://img.shields.io/badge/tested%20on-Windows%2011-5a6470)
+
+You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team. You describe a change once. Gemini plans it, ChatGPT writes the code, and Claude steps in only for the hard decisions. A Python program runs the checks and puts the finished change in your project.
 
 ```text
 ork "Skip empty lines on import and add tests"
 ```
 
-## Who does what
+[Install](#install) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
-| Model | Job |
+## Why use it
+
+- **Your Claude quota lasts longer.** Python watches the process, so Claude does not sit in a loop and spend tokens.
+- **Work goes on when a quota runs out.** If ChatGPT is out, Gemini takes over, and the other way round. If both are out, the run waits and you can resume it.
+- **A second model checks the work.** The model that wrote most of the code does not review it, unless the other one is unavailable. The report says so when that happens.
+- **Tasks run at the same time.** The plan fixes how the parts fit together first, so code and tests can be written in parallel.
+- **Your files stay safe.** Models work in separate copies of the project (Git worktrees). If you edited the same files meanwhile, nothing is applied.
+- **No API bill.** API key variables are removed before the tools start, so they use your subscription logins.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["You describe the change"] --> B["Gemini makes a plan"]
+    B --> C["ChatGPT writes the code"]
+    B --> D["Gemini writes tests and docs"]
+    C --> E{"Do the project checks pass?"}
+    D --> E
+    E -- No --> F["The models fix it"]
+    F --> E
+    E -- Yes --> G{"Does the review find a real problem?"}
+    G -- Yes --> F
+    G -- No --> H["The change is in your project, not committed"]
+    F -. Still stuck .-> I["Claude decides"]
+    I -.-> F
+```
+
+| Who | Job |
 | --- | --- |
 | Gemini 4 Neon | Plans, writes tests and docs, does research |
-| GPT-6.3 Astra | Writes and fixes the code |
+| GPT-6.3 Astra (ChatGPT) | Writes and fixes the code |
 | Claude Opus 5.5 | Called only for critical architecture decisions or when the other two are stuck |
 | Python | Runs everything else: task order, checks, retries, merging |
 
-- **Claude quota is spared.** Python drives the process, so Claude does not sit in a loop.
-- **Quota switching.** When Astra or Neon runs out, the other one takes over. If both are out, the run waits and can be resumed.
-- **Second pair of eyes.** The model that wrote most of the code does not review it.
-- **Parallel work.** The plan fixes the shared interface first, so code and tests are written at the same time.
-- **Your files stay safe.** Work happens in separate Git worktrees. Nothing is applied if you edited the same files meanwhile, and `ork geri-al` undoes a run.
-- **No API billing.** API key variables are removed before the CLIs start, so they use your subscription logins.
+Changes of 15 lines or fewer skip the review. A run that cannot pass its checks ends as failed and is not applied.
 
-## Setup
+## A real run
+
+The request was an expense tracker with a command line, an HTML report and tests.
+
+![Timeline of the run: Gemini plans for 37 seconds, three tasks run at the same time for about 102 seconds, ChatGPT reviews and fixes, the result is applied after 263 seconds. Claude was not called.](docs/timeline-en.svg)
+
+The first review found problems, ChatGPT fixed them, and the second review passed. All 18 tests passed at the end. ChatGPT did the review because Gemini had written most of the lines in this run.
+
+The same request took 530 seconds when the tasks ran one after another. That is one run each, so expect different numbers.
+
+<details>
+<summary>The report that ork printed (in Turkish, shortened)</summary>
+
+```text
+Durum: basarili (3c529fb4d727, Bitti)
+Yapılanlar: SQLite veritabanı ve CLI komutlarını geliştir, Mobil uyumlu tek dosyalık HTML rapor üreticisini oluştur, Birim ve CLI testlerini unittest ile yaz
+Modeller (çağrı, giriş/önbellek/çıkış): astra: 5, 600995/477694/8762, neon: 2, 57139/108166/20144
+Testler: geçti
+Kalan sorunlar: yok
+```
+
+It lists the status, the finished tasks, the calls and tokens per model, the test result and the open problems.
+
+</details>
+
+## Install
 
 Tell Claude Code:
 
@@ -32,9 +85,9 @@ Tell Claude Code:
 Install https://github.com/alacran-8/alacran-claude-gpt-gemini
 ```
 
-After that you do not type `ork` yourself. Claude Code decides when a coding request should go through it.
+After that you do not type `ork` yourself. Claude Code decides when a coding request should go through it. Small edits and questions stay in Claude Code.
 
-You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-code), and your own Claude, ChatGPT and Google subscriptions.
+You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-code), and your own Claude, ChatGPT and Google subscriptions. There are no Python packages to install.
 
 ### Steps for the assistant (or by hand)
 
@@ -62,8 +115,6 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
 
 `--pathsiz` skips the PATH change and `--aracsiz` skips the tool installs. `python install.py --kaldir` removes the block and the PATH entry. It keeps the CLIs and your run history.
 
-There are no Python packages to install. Commands and messages are in Turkish. You can write requests in any language the models understand.
-
 ## Commands
 
 | Command | Meaning |
@@ -76,21 +127,33 @@ There are no Python packages to install. Commands and messages are in Turkish. Y
 | `ork geri-al <id>` | Undo an applied run |
 | `ork kontrol [--canli]` | Check the setup. `--canli` sends each model a short real request |
 
+Commands and messages are in Turkish. You can write requests in any language the models understand.
+
 Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options and settings are in the [Turkish README](README.tr.md), the design is in [SPEC.md](SPEC.md).
 
-## Measured once
+## Questions
 
-The same request (an expense tracker with a CLI, an HTML report and tests) took 530 seconds when tasks ran one after another and 263 seconds with parallel tasks. Claude was not called in the 263-second run. This is one run each, so expect different numbers.
+**Does it cost extra?** No API is used. Runs count against the limits of the subscriptions you already have.
 
-## Limits
+**Where does my code go?** To the model providers you use. ork keeps untracked files such as `.env` and `*.pem` out, but files tracked by Git are included.
 
-- Tested only on Windows 11. There is code for macOS and Linux, but it has not been tried.
-- Model names are set in `ork/config.py` and can be changed in `ork.json`. Your plan must give access to them.
-- Use it only in projects you trust. Project checks and package install scripts run with your user rights.
-- Your code is sent to the model providers you use. ork keeps untracked files such as `.env` and `*.pem` out, but files tracked by Git are included.
-- ork does not commit or push for you.
+**Does it commit or push?** No. The change is left uncommitted in your project so that you can look at it first.
 
-Run the tests with `python -m unittest discover -v`. They use fake model commands and spend no quota.
+**What if I do not like the result?** `ork geri-al <id>` undoes the run. Files you edited afterwards are kept.
+
+**Can I use other models?** Yes. Names are set in `ork/config.py` and can be changed in `ork.json`. Your plan must give access to them.
+
+**Does it run on macOS or Linux?** There is code for both, but it has only been tested on Windows 11.
+
+**Is it safe in any project?** Use it only in projects you trust. Project checks and package install scripts run with your user rights.
+
+## Development
+
+```text
+python -m unittest discover -v
+```
+
+The tests use fake model commands and spend no quota.
 
 ## License
 

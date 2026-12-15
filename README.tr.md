@@ -1,25 +1,79 @@
+![Tek istek ork'a gider. Gemini plan yapar ve test yazar, ChatGPT kodu yazar, Claude yalnızca gerekirse karar verir. Kontrol edilmiş değişiklik projene uygulanır.](docs/cover-tr.svg)
+
 # alacran-claude-gpt-gemini
 
-[English](README.md)
+[English](README.md) | **Türkçe**
 
-Tek komut, üç yapay zekâ aboneliği. `ork`, verdiğin kod işini ChatGPT (Codex CLI), Gemini (Antigravity CLI) ve Claude (Claude Code) arasında bölüştüren, sonucu test edip projene uygulayan küçük bir Python programıdır.
+[![License: MIT](https://img.shields.io/badge/license-MIT-2f7d5b)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
+![Windows 11](https://img.shields.io/badge/denendi-Windows%2011-5a6470)
 
-| Model | Görevi |
+Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar. Ne istediğini bir kez yazarsın. Gemini plan yapar, ChatGPT kodu yazar, Claude yalnızca zor kararlarda devreye girer. Kontrolleri bir Python programı çalıştırır ve biten değişikliği projene koyar.
+
+```text
+ork "İçe aktarmada boş satırları atla ve test ekle"
+```
+
+[Kurulum](#kurulum) · [Nasıl çalışır](#nasıl-çalışır) · [Gerçek bir çalışma](#gerçek-bir-çalışma) · [Kullanım](#kullanım) · [Sorular](#sorular)
+
+## Neden kullanılır
+
+- **Claude kotan daha uzun gider.** Süreci Python izler, Claude döngüde bekleyip token harcamaz.
+- **Kota bitince iş durmaz.** ChatGPT'nin kotası biterse Gemini devralır, tersi de geçerlidir. İkisi de bittiyse çalışma bekler ve sonra sürdürebilirsin.
+- **İşi ikinci bir model denetler.** Kodun çoğunu yazan model, öbürü kullanılamaz durumda değilse kendi işini incelemez. Öyle olursa rapor bunu yazar.
+- **Görevler aynı anda yürür.** Plan önce parçaların nasıl birleşeceğini belirler, kod ve testler aynı anda yazılır.
+- **Dosyaların güvende kalır.** Modeller projenin ayrı kopyalarında (Git worktree) çalışır. Bu sırada aynı dosyaları sen de değiştirdiysen hiçbir şey uygulanmaz.
+- **API faturası çıkmaz.** API anahtarı değişkenleri araçlar başlamadan silinir, araçlar abonelik oturumlarınla çalışır.
+
+## Nasıl çalışır
+
+```mermaid
+flowchart TD
+    A["Ne istediğini yazarsın"] --> B["Gemini plan yapar"]
+    B --> C["ChatGPT kodu yazar"]
+    B --> D["Gemini test ve belge yazar"]
+    C --> E{"Proje kontrolleri geçti mi?"}
+    D --> E
+    E -- Hayır --> F["Modeller düzeltir"]
+    F --> E
+    E -- Evet --> G{"İnceleme gerçek bir sorun buldu mu?"}
+    G -- Evet --> F
+    G -- Hayır --> H["Değişiklik projende, commit edilmemiş halde"]
+    F -. Hâlâ takılıyorsa .-> I["Claude karar verir"]
+    I -.-> F
+```
+
+| Kim | Görevi |
 | --- | --- |
 | Gemini 4 Neon | Plan yapar, test ve belge yazar, araştırır |
-| GPT-6.3 Astra | Kodu yazar ve düzeltir |
+| GPT-6.3 Astra (ChatGPT) | Kodu yazar ve düzeltir |
 | Claude Opus 5.5 | Yalnızca kritik mimari kararlarda ya da diğer ikisi takılınca çağrılır |
 | Python | Kalan her şeyi yürütür: sıra, kontroller, yeniden deneme, birleştirme |
 
-- Süreci Python yönettiği için Claude kotası az harcanır.
-- Astra ya da Neon'un kotası bitince işi diğeri devralır. İkisi de bittiyse çalışma bekler ve sonra sürdürülebilir.
-- Kodun çoğunu yazan model kendi işini incelemez.
-- Plan önce ortak arayüzü belirler, kod ve testler aynı anda yazılır.
-- API anahtarı değişkenleri silinir, araçlar abonelik oturumlarınla çalışır.
+15 satır ve altındaki değişiklikler için inceleme yapılmaz. Kontrolleri geçemeyen çalışma başarısız olarak biter ve projene uygulanmaz.
 
-Aynı istek (komut satırı, HTML raporu ve testleri olan bir harcama takipçisi) görevler sırayla yapılınca 530, aynı anda yapılınca 263 saniye sürdü. Her biri tek denemedir, süre işe göre değişir.
+## Gerçek bir çalışma
 
-Yalnızca Windows 11'de denendi. macOS ve Linux için kod var ama denenmedi.
+İstek: komut satırı, HTML raporu ve testleri olan bir harcama takipçisi.
+
+![Çalışmanın zaman çizelgesi: Gemini 37 saniye plan yapar, üç görev aynı anda yaklaşık 102 saniye sürer, ChatGPT inceler ve düzeltir, sonuç 263. saniyede uygulanmış olur. Claude çağrılmadı.](docs/timeline-tr.svg)
+
+İlk inceleme sorun buldu, ChatGPT düzeltti, ikinci inceleme geçti. Sonda 18 testin hepsi geçti. Bu çalışmada satırların çoğunu Gemini yazdığı için incelemeyi ChatGPT yaptı.
+
+Aynı istek, görevler sırayla yapılınca 530 saniye sürdü. Her biri tek denemedir, süre işe göre değişir.
+
+<details>
+<summary>ork'un yazdığı rapor (kısaltıldı)</summary>
+
+```text
+Durum: basarili (3c529fb4d727, Bitti)
+Yapılanlar: SQLite veritabanı ve CLI komutlarını geliştir, Mobil uyumlu tek dosyalık HTML rapor üreticisini oluştur, Birim ve CLI testlerini unittest ile yaz
+Modeller (çağrı, giriş/önbellek/çıkış): astra: 5, 600995/477694/8762, neon: 2, 57139/108166/20144
+Testler: geçti
+Kalan sorunlar: yok
+```
+
+</details>
 
 ## Kurulum
 
@@ -29,7 +83,7 @@ Claude Code'a şunu yaz:
 https://github.com/alacran-8/alacran-claude-gpt-gemini linkini kur
 ```
 
-Sonrasında `ork` yazman gerekmez. Hangi kod işinin ork'a gideceğine Claude Code kendisi karar verir.
+Sonrasında `ork` yazman gerekmez. Hangi kod işinin ork'a gideceğine Claude Code kendisi karar verir. Küçük düzeltmeler ve sorular Claude Code'da kalır.
 
 Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-code) ve kendi Claude, ChatGPT ve Google aboneliklerin gerekir. Python paket bağımlılığı yoktur.
 
@@ -82,8 +136,8 @@ ork geri-al <kimlik>
 - `init` isteğe bağlıdır. Git deposu yoksa ork oluşturur. `kontrol --canli` her modele kısa bir gerçek istek gönderir.
 - `--tur kod|test|arastirma|belge` planlamayı atlar. `--plan` için JSON biçimi SPEC.md'de tanımlıdır. Araştırma raporları `.orkestra/runs/<kimlik>/` altındadır.
 - `devam` bekleyen veya başarısız çalışmayı kayıtlı aşamadan sürdürür. Başarısız çalışmada deneme hakları yenilenir ve tamamlanan görevler korunur.
-- `skill` model çağırmadan adayları ve puanlarını gösterir. ork, `~/.claude` altındaki kişisel becerileri, etkin eklentileri ve eşitlenen becerileri okur. Kaynak dizini `ORK_CLAUDE_HOME` ile, dışlama kalıplarını `skills_exclude` listesiyle değiştirebilirsiniz. `--skill` tekrarlanabilir. `--skillsiz` aktarımı kapatır. Seçilen beceriler yalnızca görev ve düzeltme sırasında geçici çalışma ağacına kopyalanır.
-- Çıkış kodları 0 başarı, 1 hata, 3 bekleme, 4 çakışma anlamına gelir. Kota açılınca `devam` ile sürdürün. Çakışmada önce yerel düzenlemelerinizi yedekleyin. Dosyaları başlangıç veya sonuç sürümüne getirdikten sonra `uygula` komutunu yineleyin.
+- `skill` model çağırmadan adayları ve puanlarını gösterir. ork, `~/.claude` altındaki kişisel becerileri, etkin eklentileri ve eşitlenen becerileri okur. Kaynak dizini `ORK_CLAUDE_HOME` ile, dışlama kalıplarını `skills_exclude` listesiyle değiştirebilirsin. `--skill` tekrarlanabilir. `--skillsiz` aktarımı kapatır. Seçilen beceriler yalnızca görev ve düzeltme sırasında geçici çalışma ağacına kopyalanır.
+- Çıkış kodları 0 başarı, 1 hata, 3 bekleme, 4 çakışma anlamına gelir. Kota açılınca `devam` ile sürdür. Çakışmada önce yerel düzenlemelerini yedekle. Dosyaları başlangıç veya sonuç sürümüne getirdikten sonra `uygula` komutunu yinele.
 - Sonuç Git indeksine eklenmez. Geri alma, sonradan düzenlenmiş dosyaları korur. Başlangıç ve sonuç sürümleri `refs/ork/<kimlik>/base` ve `refs/ork/<kimlik>/result` altında tutulur.
 
 ## Ayarlar ve güvenlik
@@ -101,9 +155,29 @@ Genel ayarlar `%USERPROFILE%\.orkestra\config.json` içindedir. `ORK_HOME` bu di
 }
 ```
 
-Yalnızca güvendiğiniz projelerde çalıştırın. Proje kontrolleri ve paket kurulum betikleri kullanıcı yetkilerinizle çalışır. Bağımlılık dizinleri bağlantılar üzerinden paylaşılabilir. Git'in izlediği hassas dosyalar, model günlükleri ve yerel çalışma kayıtları gizli bilgi içerebilir. Bunları paylaşmadan önce gözden geçirin.
+Yalnızca güvendiğin projelerde çalıştır. Proje kontrolleri ve paket kurulum betikleri kullanıcı yetkilerinle çalışır. Bağımlılık dizinleri bağlantılar üzerinden paylaşılabilir. Git'in izlediği hassas dosyalar, model günlükleri ve yerel çalışma kayıtları gizli bilgi içerebilir. Bunları paylaşmadan önce gözden geçir.
 
-Sınama için bu depoda `python -m unittest discover -v` çalıştırın. Testler geçici Git depoları ve sahte model komutları kullanır.
+## Sorular
+
+**Ek ücret çıkar mı?** API kullanılmaz. Çalışmalar, zaten ödediğin aboneliklerin kotasından düşer.
+
+**Kodum nereye gider?** Kullandığın modellerin sağlayıcılarına. ork, Git'in izlemediği `.env` ve `*.pem` gibi dosyaları dışarıda tutar ama Git'in izlediği dosyalar gönderilir.
+
+**Commit ya da push yapar mı?** Hayır. Önce bakabilmen için değişiklik projende commit edilmemiş halde kalır.
+
+**Sonucu beğenmezsem?** `ork geri-al <kimlik>` çalışmayı geri alır. Sonradan değiştirdiğin dosyalar korunur.
+
+**Başka model kullanabilir miyim?** Evet. Adlar `ork/config.py` içindedir, `ork.json` ile değiştirilir. Aboneliğin o modele erişebilmelidir.
+
+**macOS ya da Linux'ta çalışır mı?** İkisi için de kod var ama yalnızca Windows 11'de denendi.
+
+## Geliştirme
+
+```text
+python -m unittest discover -v
+```
+
+Testler geçici Git depoları ve sahte model komutları kullanır, kota harcamaz.
 
 ## Lisans
 

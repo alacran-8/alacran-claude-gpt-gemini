@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 476" role="img" aria-label="263 saniyelik çalışmanın zaman çizelgesi: Gemini 37 saniye plan yapar, üç görev aynı anda yaklaşık 102 saniye sürer, ChatGPT inceler ve düzeltir, sonuç uygulanır. Claude çağrılmadı.">
+<rect width="880" height="476" rx="14" fill="#14181d"/>
+<text x="32" y="48" font-size="26" fill="#f2f0ea" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Gerçek bir çalışma, 263 saniye</text>
+<rect x="520" y="32" width="16" height="16" rx="4" fill="#8ab8ff"/>
+<text x="543" y="47" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Gemini</text>
+<rect x="636" y="32" width="16" height="16" rx="4" fill="#74d3a5"/>
+<text x="659" y="47" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">ChatGPT</text>
+<rect x="752" y="32" width="16" height="16" rx="4" fill="#aeb6bf"/>
+<text x="775" y="47" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Python</text>
+<path d="M200 78V388" stroke="#3a434d"/>
+<text x="200" y="412" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">0 sn</text>
+<path d="M347 78V388" stroke="#3a434d"/>
+<text x="347" y="412" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">60 sn</text>
+<path d="M494 78V388" stroke="#3a434d"/>
+<text x="494" y="412" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">120 sn</text>
+<path d="M641 78V388" stroke="#3a434d"/>
+<text x="641" y="412" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">180 sn</text>
+<path d="M788 78V388" stroke="#3a434d"/>
+<text x="788" y="412" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">240 sn</text>
+<text x="32" y="108" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Plan</text>
+<rect x="200" y="88" width="90.65" height="27" rx="5" fill="#8ab8ff"/>
+<text x="210" y="108" font-size="17" fill="#14181d" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">37 sn</text>
+<text x="32" y="145" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Testler</text>
+<rect x="293.1" y="125" width="193.55" height="27" rx="5" fill="#8ab8ff"/>
+<text x="303.1" y="145" font-size="17" fill="#14181d" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">79 sn</text>
+<text x="32" y="182" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Kod, 1. görev</text>
+<rect x="293.1" y="162" width="222.95" height="27" rx="5" fill="#74d3a5"/>
+<text x="303.1" y="182" font-size="17" fill="#14181d" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">91 sn</text>
+<text x="32" y="219" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Kod, 2. görev</text>
+<rect x="293.1" y="199" width="249.9" height="27" rx="5" fill="#74d3a5"/>
+<text x="303.1" y="219" font-size="17" fill="#14181d" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">102 sn</text>
+<text x="32" y="256" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">İnceleme</text>
+<rect x="545.45" y="236" width="29.4" height="27" rx="5" fill="#74d3a5"/>
+<text x="537.45" y="256" font-size="17" fill="#f2f0ea" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">12 sn</text>
+<text x="32" y="293" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Düzeltme</text>
+<rect x="574.85" y="273" width="218.05" height="27" rx="5" fill="#74d3a5"/>
+<text x="584.85" y="293" font-size="17" fill="#14181d" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">89 sn</text>
+<text x="32" y="330" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">İkinci inceleme</text>
+<rect x="797.8" y="310" width="29.4" height="27" rx="5" fill="#74d3a5"/>
+<text x="789.8" y="330" font-size="17" fill="#f2f0ea" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">12 sn</text>
+<text x="32" y="367" font-size="19" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Uygulama</text>
+<rect x="827.2" y="347" width="17.15" height="27" rx="5" fill="#aeb6bf"/>
+<text x="819.2" y="367" font-size="17" fill="#f2f0ea" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">7 sn</text>
+<path d="M550 127h8v97h-8" fill="none" stroke="#aeb6bf" stroke-width="2"/>
+<text x="570" y="181" font-size="18" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">aynı anda</text>
+<text x="32" y="452" font-size="19" fill="#f2a07b" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Bu çalışmada Claude hiç çağrılmadı.</text>
+</svg>
