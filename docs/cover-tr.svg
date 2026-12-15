@@ -6,9 +6,9 @@
 <path d="M458 256C478 256 478 312 498 312M698 312C716 312 716 256 734 256" fill="none" stroke="#74d3a5" stroke-width="3" stroke-linecap="round"/>
 <rect x="40" y="186" width="186" height="140" rx="10" fill="#1f252c" stroke="#3a434d" stroke-width="1"/>
 <text x="54" y="218" font-size="20" fill="#f2f0ea" font-weight="600" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">İsteğin</text>
-<text x="54" y="250" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace">"Boş satırları</text>
-<text x="54" y="275" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> atla ve test</text>
-<text x="54" y="300" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> ekle"</text>
+<text x="54" y="250" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace">"CSV içe, dışa</text>
+<text x="54" y="275" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> aktarma ekle,</text>
+<text x="54" y="300" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> test yaz"</text>
 <rect x="264" y="146" width="194" height="220" rx="10" fill="#f2a07b" stroke="#f2a07b" stroke-width="2"/>
 <text x="282" y="192" font-size="32" fill="#14181d" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude</text>
 <text x="282" y="222" font-size="19" fill="#14181d" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Ana mimar</text>

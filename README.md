@@ -13,16 +13,16 @@ You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` mak
 The project has two goals: to use the three AIs together, and to run the work between them [with Python](#why-python-sits-in-the-middle) instead of a chat.
 
 ```text
-You:     Skip empty lines on import and add tests
+You:     Add CSV import and export screens with tests
 Claude:  (decides on its own and runs)
-         ork "Skip empty lines on import and add tests"
+         ork "Add CSV import and export screens with tests"
 ```
 
 [Install](#install) · [Why Python](#why-python-sits-in-the-middle) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
 ## Why use it
 
-- **Claude decides and runs it automatically.** You do not type commands or say "use the team". Claude gives the team work that spans several files, new features and tests. It handles small edits and questions itself.
+- **Claude decides and runs it automatically.** You do not type commands or say "use the team". Claude gives the team medium and large code work. It handles questions and small work itself, even across several files, because starting the team costs quota. If it is unsure, it does the work itself.
 - **One lead for the whole job.** Claude decides the architecture, hands out the work and tells you the result. You talk to one model, not three.
 - **Your Claude quota lasts longer.** Claude spends tokens on decisions, not on typing code or waiting. Python watches the process.
 - **Work goes on when a quota runs out.** If ChatGPT is out, Gemini takes over, and the other way round. If both are out, the run waits and you can resume it.
@@ -142,7 +142,7 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
 
 ### What the installer changes
 
-- It adds a marked block to your global `CLAUDE.md` (`~/.claude`, or `CLAUDE_CONFIG_DIR`). The block tells Claude Code to use `ork` on its own for work that touches several files, new features and tests. The rest of the file stays as it is, and the first run saves a copy as `CLAUDE.md.ork-yedek`.
+- It adds a marked block to your global `CLAUDE.md` (`~/.claude`, or `CLAUDE_CONFIG_DIR`). The block tells Claude Code to use `ork` on its own for medium and large code work only. The rest of the file stays as it is, and the first run saves a copy as `CLAUDE.md.ork-yedek`.
 - It adds the `bin` folder to your user PATH. On macOS and Linux it prints the line to add instead.
 - If `codex` or `agy` is missing, it runs the official install script from chatgpt.com or antigravity.google. Claude Code is only checked.
 

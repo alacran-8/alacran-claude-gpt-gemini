@@ -13,16 +13,16 @@ Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `o
 Projenin iki amacı var: üç yapay zekayı birlikte kullanmak ve aralarındaki işi sohbetle değil, [Python ile yürütmek](#neden-arada-python-var).
 
 ```text
-Sen:     İçe aktarmada boş satırları atla ve test ekle
+Sen:     CSV içe ve dışa aktarma ekranlarını testleriyle ekle
 Claude:  (kendisi karar verir ve çalıştırır)
-         ork "İçe aktarmada boş satırları atla ve test ekle"
+         ork "CSV içe ve dışa aktarma ekranlarını testleriyle ekle"
 ```
 
 [Kurulum](#kurulum) · [Neden Python](#neden-arada-python-var) · [Nasıl çalışır](#nasıl-çalışır) · [Gerçek bir çalışma](#gerçek-bir-çalışma) · [Kullanım](#kullanım) · [Sorular](#sorular)
 
 ## Neden kullanılır
 
-- **Claude kendisi karar verir ve otomatik çalıştırır.** Komut yazman ya da "ekibi kullan" demen gerekmez. Çok dosyalı işleri, yeni özellikleri ve testleri Claude ekibe verir. Küçük düzeltmeleri ve soruları kendisi halleder.
+- **Claude kendisi karar verir ve otomatik çalıştırır.** Komut yazman ya da "ekibi kullan" demen gerekmez. Orta ve büyük kod işlerini ekibe verir. Soruları ve küçük işleri, birkaç dosyaya dokunsa bile, kendisi halleder, çünkü ekibi başlatmak kota harcar. Emin değilse işi kendisi yapar.
 - **Bütün işin tek lideri var.** Mimariye Claude karar verir, işi dağıtır ve sonucu sana anlatır. Üç modelle değil, tek modelle konuşursun.
 - **Claude kotan daha uzun gider.** Claude token'ı kod yazmaya ya da beklemeye değil, kararlara harcar. Süreci Python izler.
 - **Kota bitince iş durmaz.** ChatGPT'nin kotası biterse Gemini devralır, tersi de geçerlidir. İkisi de bittiyse çalışma bekler ve sonra sürdürebilirsin.
@@ -140,7 +140,7 @@ Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-code) ve 
 
 ### Kurucu neleri değiştirir
 
-- Genel `CLAUDE.md` dosyana (`~/.claude` ya da `CLAUDE_CONFIG_DIR`) işaretli bir blok ekler. Blok, Claude Code'a çok dosyalı işlerde, yeni özelliklerde ve testlerde `ork`u kendiliğinden kullanmasını söyler. Dosyanın kalanı değişmez, ilk çalıştırmada `CLAUDE.md.ork-yedek` adıyla kopyası alınır.
+- Genel `CLAUDE.md` dosyana (`~/.claude` ya da `CLAUDE_CONFIG_DIR`) işaretli bir blok ekler. Blok, Claude Code'a yalnız orta ve büyük kod işlerinde `ork`u kendiliğinden kullanmasını söyler. Dosyanın kalanı değişmez, ilk çalıştırmada `CLAUDE.md.ork-yedek` adıyla kopyası alınır.
 - `bin` dizinini kullanıcı PATH'ine ekler. macOS ve Linux'ta bunun yerine eklenecek satırı yazar.
 - `codex` ya da `agy` eksikse chatgpt.com veya antigravity.google'daki resmi kurulum betiğini çalıştırır. Claude Code'u yalnızca denetler.
 
@@ -153,7 +153,7 @@ Proje dizininde elle de çalıştırabilirsin:
 ```text
 ork init
 ork kontrol
-ork "İçe aktarmada boş satırları atla ve test ekle"
+ork "CSV içe ve dışa aktarma ekranlarını testleriyle ekle"
 ork "Kurulum kılavuzunu güncelle" --tur belge
 ork "Geçişi uygula" --plan plan.json --incelemesiz
 ork skill "Arayüz tasarımı ve animasyon"

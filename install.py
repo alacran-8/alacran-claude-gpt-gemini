@@ -30,9 +30,12 @@ def rule(added_break: bool) -> bytes:
     ork = (BIN / "ork").as_posix()
     return f'''{START}{chr(10) + ADDED_BREAK if added_break else ""}
 The user's own instructions take precedence over this block.
-Decide for yourself, without being asked: use `ork` for work touching 2+ files,
-new features or writing tests. Skip questions, small single-file fixes, settings
-and media generation. You are the architect: decide new architecture and critical
+Decide for yourself, without being asked: use `ork` only for medium or large code
+work, meaning you would need more than about 10 tool calls or 100 changed lines.
+Do small work yourself, even if it touches several files, adds a small feature or
+adds a short test. Starting `ork` costs quota on every run. If unsure, do it
+yourself, and give `ork` the rest if the work grows. Never use it for questions,
+settings or media generation. You are the architect: decide new architecture and critical
 choices and include them in the request. Let `ork` do the rest.
 Run in the background in the project folder. Use the absolute path because PATH
 may not have refreshed. Do not poll.
