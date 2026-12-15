@@ -332,6 +332,8 @@ class Engine:
         tasks = self.db.tasks(self.rid)
         if not r["review"] or r["research"] or not r.get("review_step") and \
                 self.lines(base, "HEAD", g.int) <= 15:
+            if r["review"] and not r["research"]:
+                self.save(review_skipped=True)
             return "apply"
         totals = {k: r.get("fix_lines", {}).get(k, 0) + sum(t["lines"] for t in tasks if t["provider"] == k)
                   for k in ("astra", "neon")}

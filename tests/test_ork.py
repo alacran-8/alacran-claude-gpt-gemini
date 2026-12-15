@@ -134,7 +134,7 @@ class Repo(unittest.TestCase):
 
     def test_switch_cooldown(self):
         self.script(astra=[{**QUOTA, "write": {"partial": "bad"}}], neon=[write(ok="done"), write(ok="again")])
-        self.call("do", "--tur", "kod")
+        self.assertIn("İnceleme: yapılmadı", self.call("do", "--tur", "kod"))
         self.assertFalse((self.root/"partial").exists())
         self.call("do", "--tur", "kod")
         self.assertFalse((self.base/"astra-1.json").exists())

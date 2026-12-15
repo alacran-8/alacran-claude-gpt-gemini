@@ -58,6 +58,8 @@ def report(g, db, r):
     print("Modeller (çağrı, giriş/önbellek/çıkış):", ", ".join(
         f"{k}: {n}, {a}/{b}/{c}" for k, n, a, b, c in rows) or "yok")
     print("Testler:", r["tests"])
+    if r.get("review_skipped"):
+        print("İnceleme: yapılmadı, değişiklik 15 satırı geçmiyor")
     print("Kalan sorunlar:", " ".join(", ".join(issues).split())[:350] or "yok")
     print(f"Değişen dosyalar ({len(names)}):", ", ".join(names[:8]).replace("\n", " ")[:300] or "yok")
     if r.get("applied") and MANIFEST.intersection(names):
