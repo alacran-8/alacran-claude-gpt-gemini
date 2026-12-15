@@ -1,27 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 450" role="img" aria-label="One request goes to ork. Gemini plans and writes tests, ChatGPT writes the code, Claude decides only if needed. The checked change lands in your project.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 450" role="img" aria-label="You tell Claude what you want. Claude leads as the main architect and hands the work to Gemini, which plans and tests, and ChatGPT, which writes the code. The checked change lands in your project.">
 <rect width="912" height="450" rx="14" fill="#14181d"/>
-<text x="40" y="82" font-size="29" fill="#f2f0ea" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">One request, three AI subscriptions, one tested change</text>
-<path d="M244 256C290 256 290 176 336 176M620 176C664 176 664 256 708 256" fill="none" stroke="#8ab8ff" stroke-width="3" stroke-linecap="round"/>
-<path d="M244 256C290 256 290 256 336 256M620 256C664 256 664 256 708 256" fill="none" stroke="#74d3a5" stroke-width="3" stroke-linecap="round"/>
-<path d="M244 256C290 256 290 336 336 336M620 336C664 336 664 256 708 256" fill="none" stroke="#f2a07b" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 8"/>
-<rect x="40" y="186" width="204" height="140" rx="10" fill="#1f252c" stroke="#3a434d"/>
-<text x="58" y="218" font-size="20" fill="#f2f0ea" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Your request</text>
-<text x="58" y="250" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace">ork "Skip empty</text>
-<text x="58" y="275" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> lines on import</text>
-<text x="58" y="300" font-size="17" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> and add tests"</text>
-<rect x="336" y="143" width="284" height="66" rx="10" fill="#1f252c" stroke="#8ab8ff" stroke-width="2"/>
-<text x="356" y="172" font-size="22" fill="#8ab8ff" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Gemini</text>
-<text x="356" y="197" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">plans, writes tests</text>
-<rect x="336" y="223" width="284" height="66" rx="10" fill="#1f252c" stroke="#74d3a5" stroke-width="2"/>
-<text x="356" y="252" font-size="22" fill="#74d3a5" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">ChatGPT</text>
-<text x="356" y="277" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">writes the code</text>
-<rect x="336" y="303" width="284" height="66" rx="10" fill="#1f252c" stroke="#f2a07b" stroke-width="2"/>
-<text x="356" y="332" font-size="22" fill="#f2a07b" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude</text>
-<text x="356" y="357" font-size="18" fill="#f2f0ea" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">decides, only if needed</text>
-<rect x="708" y="186" width="164" height="140" rx="10" fill="#f2f0ea"/>
-<text x="726" y="218" font-size="20" fill="#14181d" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Your project</text>
-<text x="726" y="250" font-size="18" fill="#3b424a" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">checked,</text>
-<text x="726" y="275" font-size="18" fill="#3b424a" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">reviewed,</text>
-<text x="726" y="300" font-size="18" fill="#3b424a" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">easy to undo</text>
-<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">A small Python program runs the order, the checks, the retries and the merge.</text>
+<text x="40" y="82" font-size="31" fill="#f2f0ea" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude leads. ChatGPT and Gemini do the work.</text>
+<path d="M226 256H264" fill="none" stroke="#f2a07b" stroke-width="3" stroke-linecap="round"/>
+<path d="M458 256C478 256 478 200 498 200M698 200C716 200 716 256 734 256" fill="none" stroke="#8ab8ff" stroke-width="3" stroke-linecap="round"/>
+<path d="M458 256C478 256 478 312 498 312M698 312C716 312 716 256 734 256" fill="none" stroke="#74d3a5" stroke-width="3" stroke-linecap="round"/>
+<rect x="40" y="186" width="186" height="140" rx="10" fill="#1f252c" stroke="#3a434d" stroke-width="1"/>
+<text x="54" y="218" font-size="20" fill="#f2f0ea" font-weight="600" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Your request</text>
+<text x="54" y="250" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace">"Skip empty</text>
+<text x="54" y="275" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> lines on import</text>
+<text x="54" y="300" font-size="16" fill="#aeb6bf" font-weight="400" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace"> and add tests"</text>
+<rect x="264" y="146" width="194" height="220" rx="10" fill="#f2a07b" stroke="#f2a07b" stroke-width="2"/>
+<text x="282" y="192" font-size="32" fill="#14181d" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude</text>
+<text x="282" y="222" font-size="19" fill="#14181d" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Main architect</text>
+<text x="282" y="262" font-size="18" fill="#14181d" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">sets direction,</text>
+<text x="282" y="290" font-size="18" fill="#14181d" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">hands out work,</text>
+<text x="282" y="318" font-size="18" fill="#14181d" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">makes the call</text>
+<rect x="498" y="148" width="200" height="104" rx="10" fill="#1f252c" stroke="#8ab8ff" stroke-width="2"/>
+<text x="514" y="180" font-size="22" fill="#8ab8ff" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Gemini</text>
+<text x="514" y="208" font-size="17" fill="#f2f0ea" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">plans the tasks,</text>
+<text x="514" y="232" font-size="17" fill="#f2f0ea" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">writes tests</text>
+<rect x="498" y="260" width="200" height="104" rx="10" fill="#1f252c" stroke="#74d3a5" stroke-width="2"/>
+<text x="514" y="292" font-size="22" fill="#74d3a5" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">ChatGPT</text>
+<text x="514" y="320" font-size="17" fill="#f2f0ea" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">writes and</text>
+<text x="514" y="344" font-size="17" fill="#f2f0ea" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">fixes the code</text>
+<rect x="734" y="186" width="138" height="140" rx="10" fill="#f2f0ea" stroke="#f2f0ea" stroke-width="2"/>
+<text x="748" y="218" font-size="19" fill="#14181d" font-weight="700" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Your project</text>
+<text x="748" y="250" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">checked,</text>
+<text x="748" y="275" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">reviewed,</text>
+<text x="748" y="300" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">easy to undo</text>
+<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">A small Python program runs the checks and retries, so Claude does not have to wait.</text>
 </svg>

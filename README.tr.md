@@ -1,4 +1,4 @@
-![Tek istek ork'a gider. Gemini plan yapar ve test yazar, ChatGPT kodu yazar, Claude yalnızca gerekirse karar verir. Kontrol edilmiş değişiklik projene uygulanır.](docs/cover-tr.svg)
+![Ne istediğini Claude'a söylersin. Claude ana mimar olarak işi yönetir, planı ve testleri Gemini'ye, kodu ChatGPT'ye yaptırır. Kontrol edilmiş değişiklik projene uygulanır.](docs/cover-tr.svg)
 
 # alacran-claude-gpt-gemini
 
@@ -8,17 +8,19 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
 ![Windows 11](https://img.shields.io/badge/denendi-Windows%2011-5a6470)
 
-Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar. Ne istediğini bir kez yazarsın. Gemini plan yapar, ChatGPT kodu yazar, Claude yalnızca zor kararlarda devreye girer. Kontrolleri bir Python programı çalıştırır ve biten değişikliği projene koyar.
+Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar, ekibi Claude yönetir. Ne istediğini Claude'a söylersin. Claude ana mimardır: yönü belirler, kritik kararları verir. Gemini görevleri planlar ve test yazar, ChatGPT kodu yazar. Kontrolleri bir Python programı çalıştırır ve biten değişikliği projene koyar.
 
 ```text
-ork "İçe aktarmada boş satırları atla ve test ekle"
+Sen:     İçe aktarmada boş satırları atla ve test ekle
+Claude:  ork "İçe aktarmada boş satırları atla ve test ekle"
 ```
 
 [Kurulum](#kurulum) · [Nasıl çalışır](#nasıl-çalışır) · [Gerçek bir çalışma](#gerçek-bir-çalışma) · [Kullanım](#kullanım) · [Sorular](#sorular)
 
 ## Neden kullanılır
 
-- **Claude kotan daha uzun gider.** Süreci Python izler, Claude döngüde bekleyip token harcamaz.
+- **Bütün işin tek lideri var.** Mimariye Claude karar verir, işi dağıtır ve sonucu sana anlatır. Üç modelle değil, tek modelle konuşursun.
+- **Claude kotan daha uzun gider.** Claude token'ı kod yazmaya ya da beklemeye değil, kararlara harcar. Süreci Python izler.
 - **Kota bitince iş durmaz.** ChatGPT'nin kotası biterse Gemini devralır, tersi de geçerlidir. İkisi de bittiyse çalışma bekler ve sonra sürdürebilirsin.
 - **İşi ikinci bir model denetler.** Kodun çoğunu yazan model, öbürü kullanılamaz durumda değilse kendi işini incelemez. Öyle olursa rapor bunu yazar.
 - **Görevler aynı anda yürür.** Plan önce parçaların nasıl birleşeceğini belirler, kod ve testler aynı anda yazılır.
@@ -29,7 +31,8 @@ ork "İçe aktarmada boş satırları atla ve test ekle"
 
 ```mermaid
 flowchart TD
-    A["Ne istediğini yazarsın"] --> B["Gemini plan yapar"]
+    A["Ne istediğini Claude'a söylersin"] --> L["Claude yönetir: mimariyi belirler, işi dağıtır"]
+    L --> B["Gemini işi görevlere böler"]
     B --> C["ChatGPT kodu yazar"]
     B --> D["Gemini test ve belge yazar"]
     C --> E(["Proje kontrolleri geçti mi?"])
@@ -39,6 +42,7 @@ flowchart TD
     E -- Evet --> G(["İnceleme gerçek bir sorun buldu mu?"])
     G -- Evet --> F
     G -- Hayır --> H["Değişiklik projende, commit edilmemiş halde"]
+    H --> R["Claude raporu okur, sonucu sana anlatır"]
     F -. Hâlâ takılıyorsa .-> I["Claude karar verir"]
     I -.-> F
     classDef gemini fill:#dbe8ff,stroke:#3f78c9,color:#14181d
@@ -46,21 +50,23 @@ flowchart TD
     classDef claude fill:#fde3d6,stroke:#c4623a,color:#14181d
     class B,D gemini
     class C gpt
-    class I claude
+    class L,I,R claude
 ```
 
 | Kim | Görevi |
 | --- | --- |
-| Gemini 4 Neon | Plan yapar, test ve belge yazar, araştırır |
+| **Claude Opus 5.5, lider ve ana mimar** | İsteğini alır, mimariye karar verir, işi dağıtır, diğer ikisi takılınca son sözü söyler, sonucu sana bildirir |
 | GPT-6.3 Astra (ChatGPT) | Kodu yazar ve düzeltir |
-| Claude Opus 5.5 | Yalnızca kritik mimari kararlarda ya da diğer ikisi takılınca çağrılır |
+| Gemini 4 Neon | İşi görevlere böler, test ve belge yazar, araştırır |
 | Python | Kalan her şeyi yürütür: sıra, kontroller, yeniden deneme, birleştirme |
+
+`ork` komutunu terminale kendin yazarsan çalışma Gemini'nin planıyla başlar, Claude yalnızca kritik kararlarda çağrılır.
 
 15 satır ve altındaki değişiklikler için inceleme yapılmaz. Kontrolleri geçemeyen çalışma başarısız olarak biter ve projene uygulanmaz.
 
 ## Gerçek bir çalışma
 
-İstek: komut satırı, HTML raporu ve testleri olan bir harcama takipçisi.
+İstek: komut satırı, HTML raporu ve testleri olan bir harcama takipçisi. Diğer ikisi takılmadığı için ork'un çalışma sırasında Claude'u çağırması gerekmedi.
 
 ![Çalışmanın zaman çizelgesi: Gemini 37 saniye plan yapar, üç görev aynı anda yaklaşık 102 saniye sürer, ChatGPT inceler ve düzeltir, sonuç 263. saniyede uygulanmış olur. Claude çağrılmadı.](docs/timeline-tr.svg)
 

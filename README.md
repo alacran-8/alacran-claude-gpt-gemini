@@ -1,4 +1,4 @@
-![One request goes to ork. Gemini plans and writes tests, ChatGPT writes the code, Claude decides only if needed. The checked change lands in your project.](docs/cover-en.svg)
+![You tell Claude what you want. Claude leads as the main architect and hands the work to Gemini, which plans and tests, and ChatGPT, which writes the code. The checked change lands in your project.](docs/cover-en.svg)
 
 # alacran-claude-gpt-gemini
 
@@ -8,17 +8,19 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
 ![Windows 11](https://img.shields.io/badge/tested%20on-Windows%2011-5a6470)
 
-You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team. You describe a change once. Gemini plans it, ChatGPT writes the code, and Claude steps in only for the hard decisions. A Python program runs the checks and puts the finished change in your project.
+You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team, and Claude leads it. You tell Claude what you want. Claude is the main architect: it sets the direction and makes the critical decisions. Gemini plans the tasks and writes tests, ChatGPT writes the code. A Python program runs the checks and puts the finished change in your project.
 
 ```text
-ork "Skip empty lines on import and add tests"
+You:     Skip empty lines on import and add tests
+Claude:  ork "Skip empty lines on import and add tests"
 ```
 
 [Install](#install) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
 ## Why use it
 
-- **Your Claude quota lasts longer.** Python watches the process, so Claude does not sit in a loop and spend tokens.
+- **One lead for the whole job.** Claude decides the architecture, hands out the work and tells you the result. You talk to one model, not three.
+- **Your Claude quota lasts longer.** Claude spends tokens on decisions, not on typing code or waiting. Python watches the process.
 - **Work goes on when a quota runs out.** If ChatGPT is out, Gemini takes over, and the other way round. If both are out, the run waits and you can resume it.
 - **A second model checks the work.** The model that wrote most of the code does not review it, unless the other one is unavailable. The report says so when that happens.
 - **Tasks run at the same time.** The plan fixes how the parts fit together first, so code and tests can be written in parallel.
@@ -29,7 +31,8 @@ ork "Skip empty lines on import and add tests"
 
 ```mermaid
 flowchart TD
-    A["You describe the change"] --> B["Gemini makes a plan"]
+    A["You tell Claude what you want"] --> L["Claude leads: sets the architecture, hands out the work"]
+    L --> B["Gemini splits it into tasks"]
     B --> C["ChatGPT writes the code"]
     B --> D["Gemini writes tests and docs"]
     C --> E(["Do the project checks pass?"])
@@ -39,6 +42,7 @@ flowchart TD
     E -- Yes --> G(["Does the review find a real problem?"])
     G -- Yes --> F
     G -- No --> H["The change is in your project, not committed"]
+    H --> R["Claude reads the report and tells you the result"]
     F -. Still stuck .-> I["Claude decides"]
     I -.-> F
     classDef gemini fill:#dbe8ff,stroke:#3f78c9,color:#14181d
@@ -46,21 +50,23 @@ flowchart TD
     classDef claude fill:#fde3d6,stroke:#c4623a,color:#14181d
     class B,D gemini
     class C gpt
-    class I claude
+    class L,I,R claude
 ```
 
 | Who | Job |
 | --- | --- |
-| Gemini 4 Neon | Plans, writes tests and docs, does research |
+| **Claude Opus 5.5, lead and main architect** | Takes your request, decides the architecture, hands out the work, has the final say when the other two are stuck, reports to you |
 | GPT-6.3 Astra (ChatGPT) | Writes and fixes the code |
-| Claude Opus 5.5 | Called only for critical architecture decisions or when the other two are stuck |
+| Gemini 4 Neon | Splits the work into tasks, writes tests and docs, does research |
 | Python | Runs everything else: task order, checks, retries, merging |
+
+If you type `ork` yourself in a terminal, the run starts at Gemini's plan and Claude is called only for critical decisions.
 
 Changes of 15 lines or fewer skip the review. A run that cannot pass its checks ends as failed and is not applied.
 
 ## A real run
 
-The request was an expense tracker with a command line, an HTML report and tests.
+The request was an expense tracker with a command line, an HTML report and tests. The other two never got stuck, so ork did not have to call Claude during the run.
 
 ![Timeline of the run: Gemini plans for 37 seconds, three tasks run at the same time for about 102 seconds, ChatGPT reviews and fixes, the result is applied after 263 seconds. Claude was not called.](docs/timeline-en.svg)
 
