@@ -28,5 +28,5 @@
 <text x="748" y="250" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">checked,</text>
 <text x="748" y="275" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">reviewed,</text>
 <text x="748" y="300" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">easy to undo</text>
-<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">A small Python program runs the checks and retries, so Claude does not have to wait.</text>
+<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude looks at the job, decides on its own and starts the team. You type no commands.</text>
 </svg>

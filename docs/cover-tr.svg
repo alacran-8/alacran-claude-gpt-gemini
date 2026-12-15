@@ -28,5 +28,5 @@
 <text x="748" y="250" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">kontrol edilmiş,</text>
 <text x="748" y="275" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">incelenmiş,</text>
 <text x="748" y="300" font-size="16" fill="#3b424a" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">geri alınabilir</text>
-<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Kontrolleri ve yeniden denemeleri küçük bir Python programı yürütür, Claude beklemez.</text>
+<text x="40" y="418" font-size="19" fill="#aeb6bf" font-weight="400" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">Claude işe bakar, kendisi karar verir ve ekibi otomatik çalıştırır. Komut yazman gerekmez.</text>
 </svg>

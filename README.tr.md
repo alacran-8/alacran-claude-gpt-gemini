@@ -8,17 +8,19 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
 ![Windows 11](https://img.shields.io/badge/denendi-Windows%2011-5a6470)
 
-Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar, ekibi Claude yönetir. Ne istediğini Claude'a söylersin. Claude ana mimardır: yönü belirler, kritik kararları verir. Gemini görevleri planlar ve test yazar, ChatGPT kodu yazar. Kontrolleri bir Python programı çalıştırır ve biten değişikliği projene koyar.
+Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar, ekibi Claude yönetir. Ne istediğini Claude'a söylersin, gerisi otomatiktir. Claude işe bakar, ekibin gerekip gerekmediğine kendisi karar verir ve `ork`u kendisi başlatır. Claude ana mimardır: yönü belirler, kritik kararları verir. Gemini görevleri planlar ve test yazar, ChatGPT kodu yazar. Kontrolleri bir Python programı çalıştırır ve biten değişikliği projene koyar.
 
 ```text
 Sen:     İçe aktarmada boş satırları atla ve test ekle
-Claude:  ork "İçe aktarmada boş satırları atla ve test ekle"
+Claude:  (kendisi karar verir ve çalıştırır)
+         ork "İçe aktarmada boş satırları atla ve test ekle"
 ```
 
 [Kurulum](#kurulum) · [Nasıl çalışır](#nasıl-çalışır) · [Gerçek bir çalışma](#gerçek-bir-çalışma) · [Kullanım](#kullanım) · [Sorular](#sorular)
 
 ## Neden kullanılır
 
+- **Claude kendisi karar verir ve otomatik çalıştırır.** Komut yazman ya da "ekibi kullan" demen gerekmez. Çok dosyalı işleri, yeni özellikleri ve testleri Claude ekibe verir. Küçük düzeltmeleri ve soruları kendisi halleder.
 - **Bütün işin tek lideri var.** Mimariye Claude karar verir, işi dağıtır ve sonucu sana anlatır. Üç modelle değil, tek modelle konuşursun.
 - **Claude kotan daha uzun gider.** Claude token'ı kod yazmaya ya da beklemeye değil, kararlara harcar. Süreci Python izler.
 - **Kota bitince iş durmaz.** ChatGPT'nin kotası biterse Gemini devralır, tersi de geçerlidir. İkisi de bittiyse çalışma bekler ve sonra sürdürebilirsin.
@@ -31,7 +33,9 @@ Claude:  ork "İçe aktarmada boş satırları atla ve test ekle"
 
 ```mermaid
 flowchart TD
-    A["Ne istediğini Claude'a söylersin"] --> L["Claude yönetir: mimariyi belirler, işi dağıtır"]
+    A["Ne istediğini Claude'a söylersin"] --> K(["Claude kendisi karar verir: bu iş ekip ister mi?"])
+    K -- Hayır --> S["Küçük iş ya da soru: Claude kendisi yapar"]
+    K -- Evet --> L["Claude mimariyi belirler, ork'u otomatik başlatır"]
     L --> B["Gemini işi görevlere böler"]
     B --> C["ChatGPT kodu yazar"]
     B --> D["Gemini test ve belge yazar"]
@@ -50,17 +54,17 @@ flowchart TD
     classDef claude fill:#fde3d6,stroke:#c4623a,color:#14181d
     class B,D gemini
     class C gpt
-    class L,I,R claude
+    class K,S,L,I,R claude
 ```
 
 | Kim | Görevi |
 | --- | --- |
-| **Claude Opus 5.5, lider ve ana mimar** | İsteğini alır, mimariye karar verir, işi dağıtır, diğer ikisi takılınca son sözü söyler, sonucu sana bildirir |
+| **Claude Opus 5.5, lider ve ana mimar** | İsteğini alır, işin ekip isteyip istemediğine kendisi karar verir, mimariyi belirler, `ork`u otomatik başlatır, diğer ikisi takılınca son sözü söyler, sonucu sana bildirir |
 | GPT-6.3 Astra (ChatGPT) | Kodu yazar ve düzeltir |
 | Gemini 4 Neon | İşi görevlere böler, test ve belge yazar, araştırır |
 | Python | Kalan her şeyi yürütür: sıra, kontroller, yeniden deneme, birleştirme |
 
-`ork` komutunu terminale kendin yazarsan çalışma Gemini'nin planıyla başlar, Claude yalnızca kritik kararlarda çağrılır.
+Bu otomatik düzen, kurucunun Claude Code'a eklediği kuralla çalışır. `ork` komutunu terminale kendin yazarsan çalışma Gemini'nin planıyla başlar, Claude yalnızca kritik kararlarda çağrılır.
 
 15 satır ve altındaki değişiklikler için inceleme yapılmaz. Kontrolleri geçemeyen çalışma başarısız olarak biter ve projene uygulanmaz.
 
@@ -170,6 +174,8 @@ Genel ayarlar `%USERPROFILE%\.orkestra\config.json` içindedir. `ORK_HOME` bu di
 Yalnızca güvendiğin projelerde çalıştır. Proje kontrolleri ve paket kurulum betikleri kullanıcı yetkilerinle çalışır. Bağımlılık dizinleri bağlantılar üzerinden paylaşılabilir. Git'in izlediği hassas dosyalar, model günlükleri ve yerel çalışma kayıtları gizli bilgi içerebilir. Bunları paylaşmadan önce gözden geçir.
 
 ## Sorular
+
+**Ne zaman çalışacağını ben mi söylerim?** Hayır. Her istekte Claude kendisi karar verir ve gerekirse `ork`u otomatik başlatır. İstersen "bunu ork ile yap" ya da "ork kullanma" diyebilirsin.
 
 **Ek ücret çıkar mı?** API kullanılmaz. Çalışmalar, zaten ödediğin aboneliklerin kotasından düşer.
 

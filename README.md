@@ -8,17 +8,19 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
 ![Windows 11](https://img.shields.io/badge/tested%20on-Windows%2011-5a6470)
 
-You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team, and Claude leads it. You tell Claude what you want. Claude is the main architect: it sets the direction and makes the critical decisions. Gemini plans the tasks and writes tests, ChatGPT writes the code. A Python program runs the checks and puts the finished change in your project.
+You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team, and Claude leads it. You tell Claude what you want and the rest is automatic. Claude looks at the job, decides on its own whether it needs the team, and starts `ork` itself. Claude is the main architect: it sets the direction and makes the critical decisions. Gemini plans the tasks and writes tests, ChatGPT writes the code. A Python program runs the checks and puts the finished change in your project.
 
 ```text
 You:     Skip empty lines on import and add tests
-Claude:  ork "Skip empty lines on import and add tests"
+Claude:  (decides on its own and runs)
+         ork "Skip empty lines on import and add tests"
 ```
 
 [Install](#install) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
 ## Why use it
 
+- **Claude decides and runs it automatically.** You do not type commands or say "use the team". Claude gives the team work that spans several files, new features and tests. It handles small edits and questions itself.
 - **One lead for the whole job.** Claude decides the architecture, hands out the work and tells you the result. You talk to one model, not three.
 - **Your Claude quota lasts longer.** Claude spends tokens on decisions, not on typing code or waiting. Python watches the process.
 - **Work goes on when a quota runs out.** If ChatGPT is out, Gemini takes over, and the other way round. If both are out, the run waits and you can resume it.
@@ -31,7 +33,9 @@ Claude:  ork "Skip empty lines on import and add tests"
 
 ```mermaid
 flowchart TD
-    A["You tell Claude what you want"] --> L["Claude leads: sets the architecture, hands out the work"]
+    A["You tell Claude what you want"] --> K(["Claude decides on its own: does this need the team?"])
+    K -- No --> S["Small edit or question: Claude does it itself"]
+    K -- Yes --> L["Claude sets the architecture and starts ork automatically"]
     L --> B["Gemini splits it into tasks"]
     B --> C["ChatGPT writes the code"]
     B --> D["Gemini writes tests and docs"]
@@ -50,17 +54,17 @@ flowchart TD
     classDef claude fill:#fde3d6,stroke:#c4623a,color:#14181d
     class B,D gemini
     class C gpt
-    class L,I,R claude
+    class K,S,L,I,R claude
 ```
 
 | Who | Job |
 | --- | --- |
-| **Claude Opus 5.5, lead and main architect** | Takes your request, decides the architecture, hands out the work, has the final say when the other two are stuck, reports to you |
+| **Claude Opus 5.5, lead and main architect** | Takes your request, decides on its own whether it needs the team, sets the architecture, starts `ork` automatically, has the final say when the other two are stuck, reports to you |
 | GPT-6.3 Astra (ChatGPT) | Writes and fixes the code |
 | Gemini 4 Neon | Splits the work into tasks, writes tests and docs, does research |
 | Python | Runs everything else: task order, checks, retries, merging |
 
-If you type `ork` yourself in a terminal, the run starts at Gemini's plan and Claude is called only for critical decisions.
+The automatic part comes from the rule that the installer adds to Claude Code. If you type `ork` yourself in a terminal, the run starts at Gemini's plan and Claude is called only for critical decisions.
 
 Changes of 15 lines or fewer skip the review. A run that cannot pass its checks ends as failed and is not applied.
 
@@ -144,6 +148,8 @@ Commands and messages are in Turkish. You can write requests in any language the
 Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options and settings are in the [Turkish README](README.tr.md), the design is in [SPEC.md](SPEC.md).
 
 ## Questions
+
+**Do I have to say when to use it?** No. Claude decides for each request and starts `ork` automatically when the job needs it. You can still say "use ork for this" or "do not use ork".
 
 **Does it cost extra?** No API is used. Runs count against the limits of the subscriptions you already have.
 
