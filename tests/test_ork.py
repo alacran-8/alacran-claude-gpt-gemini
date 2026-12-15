@@ -312,6 +312,18 @@ class Repo(unittest.TestCase):
         self.script(astra=[write(**{"app.py": "print('ok')\n"})])
         self.assertIn("test yok", self.call("go", "--tur", "kod"))
 
+    def test_contract_reaches_parallel_tasks_and_fix(self):
+        self.settings([])
+        self.script(astra=[{**write(**{"a.py": "def f():\n    return 1\n"}), "sleep": .8}, write(**{"a.py": "def f():\n    return 2\n"})],
+                    neon=[{**write(**{"test_a.py": "import unittest\nfrom a import f\nclass T(unittest.TestCase):\n"
+                                                   "    def test_f(self):\n        self.assertEqual(f(), 2)\n"}), "sleep": .8}])
+        self.supplied({**plan(task(1, files=["a.py"]), task(2, kind="test", files=["test_a.py"])),
+                       "contract": "a.py: f() -> 2"})
+        code, test, fix = self.record("astra", 0), self.record("neon", 0), self.record("astra", 1)
+        self.assertLess(max(code["start"], test["start"]), min(code["end"], test["end"]))
+        for prompt in (code["prompt"], test["args"][-1], fix["prompt"]):
+            self.assertIn("a.py: f() -> 2", prompt)
+
     def test_low_quota_and_invalid_plan(self):
         self.script(usage="Gemini Models\tFive Hour Limit Remaining\t3%\t2036-01-01T00:00:00Z",
                     astra=[{"text": plan(task(deps=[1]))}, {"text": plan()}, write(a="ok")])

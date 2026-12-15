@@ -8,7 +8,7 @@ KINDS = CODE | READ | {"test", "docs", "visual", "3d"}
 RULES = ("Work only in cwd. No git writes, no secrets. Add dependencies only if necessary. "
          "node_modules may link to the user's real folder. Never install into it or change it. "
          "For dependencies change only manifest and lock (npm install --package-lock-only --ignore-scripts). "
-         "Never weaken tests. Quick verification only, ork runs checks. Final <=10 lines.")
+         "Never weaken tests. Batch reads and edits into few tool calls. Quick verification only, ork runs checks. Final <=10 lines.")
 LOCKS = ["*.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "go.sum", "Cargo.lock"]
 
 
@@ -31,6 +31,8 @@ def validate(plan):
     tasks = plan["tasks"]
     if not isinstance(tasks, list) or not tasks or not isinstance(plan["summary"], str):
         raise ValueError("Expected summary and nonempty tasks")
+    if not isinstance(plan.setdefault("contract", ""), str):
+        raise ValueError("Invalid contract")
     if type(plan.get("needs_architect", False)) is not bool or not isinstance(plan.get("question", ""), str):
         raise ValueError("Invalid architect fields")
     ids = set()
@@ -92,18 +94,28 @@ def repo_map(g, db):
 
 def planner(request, files, candidates=""):
     return """Read only. Return strict JSON only. Turkish summary and titles.
-{summary,needs_architect:boolean,question,tasks:[{id,title,kind,prompt,files:[globs],deps:[ids],skills:[names]}]}
+{summary,contract,needs_architect:boolean,question,tasks:[{id,title,kind,prompt,files:[globs],deps:[ids],skills:[names]}]}
 Optional skills: from all names, choose every one that materially improves each task, as many as needed.
 Skip merely overlapping or loosely related skills. An empty list is fine.
 Fewest tasks (usually 1-3). Merge related work. Split only for parallelism or different skills.
-Code writes implementation. For testable behavior add independent tests from requirements as a test task depending on code.
+Tasks without deps run at the same time, so use deps only when a task must read another's finished code.
+contract: exact shared interface in <=250 words when tasks touch each other: file paths, signatures, return and error types,
+CLI arguments, data shapes. Every task receives it. Empty string for a single task.
+Code writes implementation. For testable behavior add independent tests from requirements as a test task.
+New code: tests rely on contract, no deps. Tests of existing internals that the code task changes: depend on code.
 needs_architect only for new multi-component architecture, major architecture change or critical irreversible decision.
 Kinds: """ + ", ".join(sorted(KINDS)) + "\nRequest: " + request + "\nSkills:\n" + candidates + "\nFiles:\n" + files
 
 
+def contract(r):
+    text = (r.get("plan") or {}).get("contract", "")
+    return "Contract (follow exactly; other parts may be written at the same time, so never create or stub " \
+        "files outside yours; until merged their imports fail, that is expected): " + text + "\n" if text else ""
+
+
 def task(r, t, deps):
     return (f"Request: {r['summary']}\nTask: {t['title']} ({t['kind']})\n{t['prompt']}\n"
-            f"Files: {', '.join(t['files'])}\nDecisions: {r.get('decision','')}\n"
+            f"Files: {', '.join(t['files'])}\nDecisions: {r.get('decision','')}\n{contract(r)}"
             f"Dependencies: {deps}\n" + ("Read only. " if t["kind"] in READ else "") + RULES)
 
 

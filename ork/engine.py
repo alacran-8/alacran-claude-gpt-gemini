@@ -101,6 +101,7 @@ class Engine:
                         return prompts.validate(prompts.model_json(text))
                     except (ValueError, KeyError, TypeError) as e:
                         error = "\nCorrect invalid plan: " + str(e)[:200]
+                        self.db.event(self.rid, "Geçersiz plan: " + str(e)[:200])
                 if provider not in self.db.cooldowns():
                     attempted.add(provider)
             if attempted:
@@ -243,7 +244,9 @@ class Engine:
         if r["fixes"] >= 8:
             raise RuntimeError("Düzeltme sınırına ulaşıldı")
         stats = g.git(g.int, "diff", "--stat", g.ref+"base", "HEAD")[-2500:]
-        prompt = f"Fix: {detail}\nRequest: {r['summary']}\n{stats}\n{r.get('guard','')}\n{prompts.RULES}"
+        contract = (r.get("plan") or {}).get("contract", "")
+        contract = "Contract: " + contract + "\n" if contract else ""
+        prompt = f"Fix: {detail}\nRequest: {r['summary']}\n{stats}\n{contract}{r.get('guard','')}\n{prompts.RULES}"
         order = [provider, "neon" if provider == "astra" else "astra"]
         selected = self.selected(self.db.tasks(self.rid))
         while True:
@@ -346,6 +349,7 @@ class Engine:
             preferred = r.get("reviewer") or ("neon" if totals["astra"] >= totals["neon"] else "astra")
             diff = self.review_diff(r.get("review_base", base))
             prompt = ("Read only. Only real defects against request, including wrong or weakened tests. "
+                      "Security, data loss and wrong results always count. Inputs no realistic user reaches are low. "
                       "Strict JSON {ok:boolean,issues:[{severity:high|medium|low,file,detail}]}. "
                       "Turkish details.\n" + r["request"] + "\n" + r.get("review_issues", "") + "\n" + diff)
             provider, issues = self.get_review(preferred, prompt)
