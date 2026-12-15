@@ -21,15 +21,47 @@ Aynı istek (komut satırı, HTML raporu ve testleri olan bir harcama takipçisi
 
 Yalnızca Windows 11'de denendi. macOS ve Linux için kod var ama denenmedi.
 
-## Kurulum ve kullanım
+## Kurulum
 
-Windows 11, Python 3.11+ ve Git gerekir. Python paket bağımlılığı yoktur. Ayrıca [Codex CLI](https://github.com/openai/codex), [Antigravity](https://antigravity.google) CLI (`agy`) ve [Claude Code](https://claude.com/claude-code) kurulu olmalıdır.
+Claude Code'a şunu yaz:
 
 ```text
-git clone https://github.com/alacran-8/alacran-claude-gpt-gemini
+https://github.com/alacran-8/alacran-claude-gpt-gemini linkini kur
 ```
 
-`bin` dizinini PATH'e ekleyin. Kullanacağınız `codex`, `agy` ve `claude` komutlarında abonelik hesabınızla oturum açın. Proje dizininde çalıştırın.
+Sonrasında `ork` yazman gerekmez. Hangi kod işinin ork'a gideceğine Claude Code kendisi karar verir.
+
+Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-code) ve kendi Claude, ChatGPT ve Google aboneliklerin gerekir. Python paket bağımlılığı yoktur.
+
+### Asistan için adımlar (elle de yapılabilir)
+
+1. Depoyu kullanıcının ev dizininde kalıcı bir klasöre klonla, geçici klasör kullanma. Kurulan kural bu klasörü gösterir.
+
+   ```text
+   git clone https://github.com/alacran-8/alacran-claude-gpt-gemini
+   ```
+
+2. Kurucunun neleri değiştirdiğini (aşağıda) kullanıcıya söyle. Sonra klon klasöründe çalıştır ve yazdığı eksik araçları bildir:
+
+   ```text
+   python install.py
+   ```
+
+3. Kullanıcıdan yeni bir terminal açıp kendi hesaplarıyla oturum açmasını iste: `codex login`, `agy`, `claude`. Parola ve kodlarına dokunma.
+4. Yeni bir terminalde `ork kontrol` çalıştır ve bildirdiği sorunları gider.
+5. Kullanıcıdan yeni bir Claude Code oturumu başlatmasını iste. Yeni kural o zaman okunur.
+
+### Kurucu neleri değiştirir
+
+- Genel `CLAUDE.md` dosyana (`~/.claude` ya da `CLAUDE_CONFIG_DIR`) işaretli bir blok ekler. Blok, Claude Code'a çok dosyalı işlerde, yeni özelliklerde ve testlerde `ork`u kendiliğinden kullanmasını söyler. Dosyanın kalanı değişmez, ilk çalıştırmada `CLAUDE.md.ork-yedek` adıyla kopyası alınır.
+- `bin` dizinini kullanıcı PATH'ine ekler. macOS ve Linux'ta bunun yerine eklenecek satırı yazar.
+- `codex` ya da `agy` eksikse chatgpt.com veya antigravity.google'daki resmi kurulum betiğini çalıştırır. Claude Code'u yalnızca denetler.
+
+`--pathsiz` PATH adımını, `--aracsiz` araç kurulumunu atlar. `python install.py --kaldir` bloğu ve PATH kaydını siler, araçlara ve çalışma geçmişine dokunmaz.
+
+## Kullanım
+
+Proje dizininde elle de çalıştırabilirsin:
 
 ```text
 ork init

@@ -26,21 +26,41 @@ ork "Skip empty lines on import and add tests"
 
 ## Setup
 
-You need Windows 11, Python 3.11+, Git, and these CLIs signed in with your own accounts:
-
-- [Codex CLI](https://github.com/openai/codex) (`codex`)
-- [Antigravity](https://antigravity.google) CLI (`agy`)
-- [Claude Code](https://claude.com/claude-code) (`claude`)
+Tell Claude Code:
 
 ```text
-git clone https://github.com/alacran-8/alacran-claude-gpt-gemini
+Install https://github.com/alacran-8/alacran-claude-gpt-gemini
 ```
 
-Add the `bin` folder of the clone to your PATH, then run this inside a project:
+After that you do not type `ork` yourself. Claude Code decides when a coding request should go through it.
 
-```text
-ork kontrol
-```
+You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-code), and your own Claude, ChatGPT and Google subscriptions.
+
+### Steps for the assistant (or by hand)
+
+1. Clone into a permanent folder in the user's home directory, not a temporary one. The installed rule points to this folder.
+
+   ```text
+   git clone https://github.com/alacran-8/alacran-claude-gpt-gemini
+   ```
+
+2. Tell the user what the installer changes (listed below). Then run it in the clone and report any missing tools it prints:
+
+   ```text
+   python install.py
+   ```
+
+3. Ask the user to open a new terminal and sign in with their own accounts: `codex login`, `agy`, `claude`. Do not handle their passwords or codes.
+4. Run `ork kontrol` in a new terminal and fix what it reports.
+5. Ask the user to start a new Claude Code session, so that it reads the new rule.
+
+### What the installer changes
+
+- It adds a marked block to your global `CLAUDE.md` (`~/.claude`, or `CLAUDE_CONFIG_DIR`). The block tells Claude Code to use `ork` on its own for work that touches several files, new features and tests. The rest of the file stays as it is, and the first run saves a copy as `CLAUDE.md.ork-yedek`.
+- It adds the `bin` folder to your user PATH. On macOS and Linux it prints the line to add instead.
+- If `codex` or `agy` is missing, it runs the official install script from chatgpt.com or antigravity.google. Claude Code is only checked.
+
+`--pathsiz` skips the PATH change and `--aracsiz` skips the tool installs. `python install.py --kaldir` removes the block and the PATH entry. It keeps the CLIs and your run history.
 
 There are no Python packages to install. Commands and messages are in Turkish. You can write requests in any language the models understand.
 
