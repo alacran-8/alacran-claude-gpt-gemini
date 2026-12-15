@@ -1,0 +1,146 @@
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess as sp
+import threading
+import time
+from contextlib import contextmanager
+
+DEFAULTS = dict(max_parallel=3, timeout=1800, check_timeout=1800, checks=[],
+                wait_for_quota_minutes=330, review=True,
+                models=dict(astra="gpt-6.3-astra", neon="gemini-4-neon", claude="claude-opus-5-5"))
+TEXT = dict(encoding="utf-8", errors="replace")
+_children = set()
+_mutex = threading.RLock()
+
+if os.name == "nt":
+    import ctypes as ct
+    kernel = ct.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = kernel.OpenProcess.restype = ct.c_void_p
+
+
+def home():
+    return Path(os.getenv("ORK_HOME") or Path.home() / ".orkestra").resolve()
+
+
+def config(root):
+    cfg = {**DEFAULTS, "models": DEFAULTS["models"].copy()}
+    for path in (home() / "config.json", root / "ork.json"):
+        if path.is_file():
+            data = json.loads(path.read_text("utf-8-sig"))
+            cfg["models"].update(data.pop("models", {}))
+            cfg.update(data)
+    if not isinstance(cfg["checks"], list) or any(
+            not isinstance(c, list) or not c or not all(isinstance(s, str) for s in c)
+            for c in cfg["checks"]):
+        raise ValueError("Geçersiz kontrol komutu")
+    return cfg
+
+
+def environment():
+    return {k: v for k, v in os.environ.items()
+            if not k.upper().endswith(("_API_KEY", "_AUTH_TOKEN"))
+            and (not k.upper().startswith("CLAUDE") or k.upper() == "CLAUDE_CONFIG_DIR")
+            and (not k.upper().startswith("GIT_") or k.upper().startswith("GIT_CONFIG_"))
+            } | {"PYTHONIOENCODING": "utf-8"}
+
+
+def kill(proc):
+    if os.name == "nt":
+        if proc.poll() is None:
+            try:
+                sp.run([str(Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"),
+                        "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=10, **TEXT)
+            except (OSError, sp.TimeoutExpired):
+                pass
+        if proc.job:
+            kernel.TerminateJobObject(proc.job, 1)
+        if proc.poll() is None:
+            proc.kill()
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def cancel():
+    with _mutex:
+        for proc in list(_children):
+            kill(proc)
+
+
+def run(argv, cwd, timeout, prompt=None, **env):
+    with sp.Popen(argv, cwd=cwd, env=environment() | env, **TEXT,
+                  stdin=sp.PIPE if prompt is not None else sp.DEVNULL,
+                  stdout=sp.PIPE, stderr=sp.PIPE, start_new_session=os.name != "nt",
+                  creationflags=sp.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0) as p:
+        if os.name == "nt":
+            # A private job can terminate descendants even when taskkill is denied.
+            p.job = ct.c_void_p(kernel.CreateJobObjectW(None, None))
+            if p.job and not kernel.AssignProcessToJobObject(p.job, ct.c_void_p(int(p._handle))):
+                kernel.CloseHandle(p.job)
+                p.job = None
+        with _mutex:
+            _children.add(p)
+        try:
+            out, err = p.communicate(prompt, timeout=timeout)
+            return p.returncode, out, err
+        except BaseException:
+            kill(p)
+            p.communicate()
+            raise
+        finally:
+            with _mutex:
+                _children.discard(p)
+                if os.name == "nt" and p.job:
+                    kernel.CloseHandle(p.job)
+
+
+def alive(pid):
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        handle = kernel.OpenProcess(0x100000, False, pid)
+        if not handle:
+            return ct.get_last_error() != 87
+        handle = ct.c_void_p(handle)
+        try:
+            return kernel.WaitForSingleObject(handle, 0) != 0
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+@contextmanager
+def locked(folder):
+    path = folder / "lock"
+    for _ in range(3):
+        try:
+            with path.open("x") as f:
+                f.write(str(os.getpid()))
+            break
+        except FileExistsError:
+            try:
+                pid = path.read_text().strip()
+                if pid and alive(int(pid)):
+                    raise RuntimeError("Bu projede bir çalışma sürüyor")
+                if not pid and time.time() - path.stat().st_mtime < 10:
+                    time.sleep(.1)
+                    continue
+                path.unlink()
+            except FileNotFoundError:
+                pass
+    else:
+        raise RuntimeError("Proje kilitli")
+    try:
+        yield
+    finally:
+        path.unlink(missing_ok=True)

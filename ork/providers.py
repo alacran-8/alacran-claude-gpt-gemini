@@ -1,0 +1,204 @@
+import json
+import os
+import re
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from .config import home, run
+
+BINS = {"astra": "codex", "neon": "agy", "claude": "claude"}
+QUOTA = r"usage limit|hit your limit|limit reached|quota|resource_exhausted|rate limit|\b429\b|credits"
+AUTH = r"authenticat|unauthori[sz]ed|not logged|log ?in|sign ?in|invalid.*token|\b40[13]\b"
+
+
+@dataclass
+class Result:
+    ok: bool = False
+    text: str = ""
+    tokens_in: int = 0
+    tokens_cached: int = 0
+    tokens_out: int = 0
+    seconds: float = 0
+    error_kind: str | None = None
+    error: str = ""
+    reset_at: float | None = None
+
+
+def binary(provider):
+    name = BINS[provider]
+    path = os.getenv("ORK_" + name.upper() + "_BIN", name)
+    if path.lower().endswith(".py") and Path(path).is_file():
+        return [sys.executable, str(Path(path).resolve())]
+    exe = shutil.which(path)
+    if not exe:
+        raise FileNotFoundError(name)
+    return [str(Path(exe).resolve())]
+
+
+def reset(msg):
+    now = datetime.now()
+    iso = re.search(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?", msg)
+    duration = re.search(r"try again in\s+((?:\d+\s*[dhms]\s*)+)", msg, re.I)
+    clock = re.search(r"try again at\s+(\d+):(\d\d)\s*(AM|PM)?", msg, re.I)
+    try:
+        if iso:
+            return datetime.fromisoformat(iso[0]).timestamp()
+        if duration:
+            return time.time() + sum(int(n) * dict(d=86400, h=3600, m=60, s=1)[u]
+                                     for n, u in re.findall(r"(\d+)\s*([dhms])", duration[1].lower()))
+        if clock:
+            hour = int(clock[1])
+            if clock[3]:
+                hour = hour % 12 + 12 * (clock[3].lower() == "pm")
+            then = now.replace(hour=hour, minute=int(clock[2]), second=0, microsecond=0)
+            return (then + timedelta(days=then <= now)).timestamp()
+    except ValueError:
+        pass
+    return time.time() + 3600
+
+
+def usage():
+    try:
+        code, out, _ = run(binary("neon") + ["usage"], home(), 20)
+    except (OSError, sp.TimeoutExpired):
+        return []
+    rows = []
+    for line in out.splitlines() if not code else []:
+        parts = line.split("\t")
+        if len(parts) == 4 and parts[0] == "Gemini Models" and parts[1] in (
+                "Weekly Limit Remaining", "Five Hour Limit Remaining"):
+            try:
+                rows.append((parts[1], float(parts[2].rstrip("%")), reset(parts[3])))
+            except ValueError:
+                continue
+    return rows
+
+
+def arguments(provider, model, effort, readonly, prompt):
+    if provider == "astra":
+        return ["exec", "--json", "--ephemeral", "--ignore-user-config", "-c",
+                'windows.sandbox="elevated"', "-c", "skills.include_instructions=false",
+                "-c", "skills.bundled.enabled=false", "--disable", "plugins", "--disable", "apps",
+                "--disable", "multi_agent", "--skip-git-repo-check", "-m", model, "-c",
+                f'model_reasoning_effort="{effort}"', "-s", "read-only" if readonly else "workspace-write", "-"]
+    if provider == "neon":
+        return ["--mode", "auto", "--sandbox", "--disable-slash-commands", "--output-format",
+                "json", "--model", model, "--print=" + prompt]
+    return ["-p", "--model", model, "--effort", "medium", "--tools", "", "--setting-sources", "",
+            "--strict-mcp-config", "--no-session-persistence", "--output-format", "json",
+            "--system-prompt", "Decide from the supplied facts. Be concise."]
+
+
+def parse(provider, out):
+    message, error, tokens = "", "", {}
+    if provider == "astra":
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            e = json.loads(line)
+            kind, item = e.get("type"), e.get("item", {})
+            if kind == "item.completed" and item.get("type") == "agent_message":
+                message = item["text"]
+            elif kind == "turn.completed":
+                tokens = e.get("usage") or {}
+            elif kind in ("error", "turn.failed"):
+                error += str(e.get("message") or e.get("error") or kind)
+    else:
+        e = json.loads(out)
+        tokens = e.get("usage") or {}
+        if provider == "neon":
+            message = e.get("response") or ""
+            if e.get("status") != "SUCCESS":
+                error = str(e.get("error") or message or "ERROR")
+        else:
+            message = e["result"]
+            if e.get("is_error"):
+                error = str(message or "ERROR")
+    if not isinstance(message, str):
+        raise ValueError("Geçersiz yanıt")
+    return message, error, tokens
+
+
+class Providers:
+    def __init__(self, db, cfg, rid):
+        self.db, self.cfg, self.rid = db, cfg, rid
+        self.logs = db.path / "runs" / rid
+        self.logs.mkdir(parents=True, exist_ok=True)
+
+    def log(self, label, text):
+        (self.logs / f"{label}-{uuid.uuid4().hex[:10]}.log").write_text(text, encoding="utf-8")
+
+    def preflight(self):
+        low = [t for _, pct, t in usage() if pct <= 3]
+        if low:
+            self.db.cool("neon", max(low), "quota")
+            self.db.event(self.rid, "neon: kota düşük")
+
+    def call(self, provider, purpose, prompt, cwd, effort="medium", readonly=True):
+        model = self.cfg["models"][provider]
+        if provider == "neon":
+            model += "-" + effort
+        start = time.monotonic()
+        out = err = ""
+        r = Result()
+        brief = neutral = None
+        try:
+            exe = binary(provider)
+            if provider == "claude":
+                neutral = tempfile.TemporaryDirectory(dir=home())
+                cwd = Path(neutral.name)
+            if provider == "neon" and len(prompt) > 24000:
+                with (cwd / ".ork-brief.md").open("x", encoding="utf-8") as f:
+                    brief = Path(f.name)
+                    f.write(prompt)
+                prompt = "Read .ork-brief.md and do it"
+            args = arguments(provider, model, effort, readonly, prompt)
+            code, out, err = run(exe + args, cwd, self.cfg["timeout"],
+                                 None if provider == "neon" else prompt)
+            r.text, failure, u = parse(provider, out)
+            r.tokens_in = int(u.get("input_tokens", 0))
+            r.tokens_cached = int(u.get("cached_input_tokens", u.get("cache_read_tokens",
+                                  u.get("cache_read_input_tokens", 0))))
+            r.tokens_out = int(u.get("output_tokens", 0)) + int(u.get("thinking_tokens", 0))
+            r.ok = not code and not failure
+            if not r.ok:
+                r.error = failure + " " + err + (" " + out if code else "")
+        except sp.TimeoutExpired as e:
+            out, err = [(s.decode("utf-8", "replace") if isinstance(s, bytes) else s or "")
+                        for s in [e.output, e.stderr]]
+            r.error_kind, r.error = "timeout", "Zaman aşımı"
+        except FileNotFoundError as e:
+            r.error_kind, r.error = "missing", str(e)
+        except (ValueError, TypeError, AttributeError, KeyError, OSError) as e:
+            r.error = f"{e} {err} {out}"
+        finally:
+            if brief:
+                brief.unlink(missing_ok=True)
+            if neutral:
+                neutral.cleanup()
+        r.seconds = time.monotonic() - start
+        self.log(provider + "-" + purpose, out + "\n" + err)
+        if not r.ok:
+            if not r.error_kind:
+                r.error_kind = ("quota" if re.search(QUOTA, r.error, re.I) else
+                                "auth" if re.search(AUTH, r.error, re.I) else "other")
+            if r.error_kind in ("quota", "auth", "missing"):
+                r.reset_at = reset(r.error)
+                if provider == "neon" and r.error_kind == "quota":
+                    r.reset_at = max([t for _, pct, t in usage() if pct <= 3] or [r.reset_at])
+                if r.reset_at <= time.time():
+                    r.reset_at = time.time() + 3600
+                self.db.cool(provider, r.reset_at, r.error_kind)
+            r.error = r.error.strip()[:300]
+            self.db.event(self.rid, f"{provider}: {r.error_kind}")
+        self.db.sql("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)", self.rid, provider,
+                    model, effort, purpose, r.tokens_in, r.tokens_cached, r.tokens_out,
+                    r.seconds, r.error_kind or "ok")
+        return r
