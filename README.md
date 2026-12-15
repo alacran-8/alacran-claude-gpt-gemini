@@ -1,47 +1,77 @@
-# ork
+# alacran-claude-gpt-gemini
 
-ork, bir Git projesinde isteği görevlere böler, yalıtılmış çalışma ağaçlarında yürütür ve kontrollerden sonra sonucu çalışma dizinine uygular. Windows 11, Python 3.11+ ve Git gerekir. Python paket bağımlılığı yoktur.
+[Türkçe](README.tr.md)
 
-`bin` dizinini PATH'e ekleyin. Kullanacağınız `codex`, `agy` ve `claude` komutlarında abonelik hesabınızla oturum açın. Proje dizininde çalıştırın.
+One command, three AI subscriptions. `ork` is a small Python program that splits a coding request between ChatGPT (Codex CLI), Gemini (Antigravity CLI) and Claude (Claude Code), tests the result and applies it to your project.
 
 ```text
-ork init
+ork "Skip empty lines on import and add tests"
+```
+
+## Who does what
+
+| Model | Job |
+| --- | --- |
+| Gemini 4 Neon | Plans, writes tests and docs, does research |
+| GPT-6.3 Astra | Writes and fixes the code |
+| Claude Opus 5.5 | Called only for critical architecture decisions or when the other two are stuck |
+| Python | Runs everything else: task order, checks, retries, merging |
+
+- **Claude quota is spared.** Python drives the process, so Claude does not sit in a loop.
+- **Quota switching.** When Astra or Neon runs out, the other one takes over. If both are out, the run waits and can be resumed.
+- **Second pair of eyes.** The model that wrote most of the code does not review it.
+- **Parallel work.** The plan fixes the shared interface first, so code and tests are written at the same time.
+- **Your files stay safe.** Work happens in separate Git worktrees. Nothing is applied if you edited the same files meanwhile, and `ork geri-al` undoes a run.
+- **No API billing.** API key variables are removed before the CLIs start, so they use your subscription logins.
+
+## Setup
+
+You need Windows 11, Python 3.11+, Git, and these CLIs signed in with your own accounts:
+
+- [Codex CLI](https://github.com/openai/codex) (`codex`)
+- [Antigravity](https://antigravity.google) CLI (`agy`)
+- [Claude Code](https://claude.com/claude-code) (`claude`)
+
+```text
+git clone https://github.com/alacran-8/alacran-claude-gpt-gemini
+```
+
+Add the `bin` folder of the clone to your PATH, then run this inside a project:
+
+```text
 ork kontrol
-ork "İçe aktarmada boş satırları atla ve test ekle"
-ork "Kurulum kılavuzunu güncelle" --tur belge
-ork "Geçişi uygula" --plan plan.json --incelemesiz
-ork skill "Arayüz tasarımı ve animasyon"
-ork "Ana sayfayı düzenle" --skill frontend-design --skill typography
-ork "Yazım hatalarını düzelt" --skillsiz
-ork durum
-ork rapor [kimlik]
-ork devam [kimlik]
-ork uygula <kimlik>
-ork geri-al <kimlik>
 ```
 
-- `init` isteğe bağlıdır. Git deposu yoksa ork oluşturur. `kontrol --canli` her modele kısa bir gerçek istek gönderir.
-- `--tur kod|test|arastirma|belge` planlamayı atlar. `--plan` için JSON biçimi SPEC.md'de tanımlıdır. Araştırma raporları `.orkestra/runs/<kimlik>/` altındadır.
-- `devam` bekleyen veya başarısız çalışmayı kayıtlı aşamadan sürdürür. Başarısız çalışmada deneme hakları yenilenir ve tamamlanan görevler korunur.
-- `skill` model çağırmadan adayları ve puanlarını gösterir. ork, `~/.claude` altındaki kişisel becerileri, etkin eklentileri ve eşitlenen becerileri okur. Kaynak dizini `ORK_CLAUDE_HOME` ile, dışlama kalıplarını `skills_exclude` listesiyle değiştirebilirsiniz. `--skill` tekrarlanabilir. `--skillsiz` aktarımı kapatır. Seçilen beceriler yalnızca görev ve düzeltme sırasında geçici çalışma ağacına kopyalanır.
-- Çıkış kodları 0 başarı, 1 hata, 3 bekleme, 4 çakışma anlamına gelir. Kota açılınca `devam` ile sürdürün. Çakışmada önce yerel düzenlemelerinizi yedekleyin. Dosyaları başlangıç veya sonuç sürümüne getirdikten sonra `uygula` komutunu yineleyin.
-- Sonuç Git indeksine eklenmez. Geri alma, sonradan düzenlenmiş dosyaları korur. Başlangıç ve sonuç sürümleri `refs/ork/<kimlik>/base` ve `refs/ork/<kimlik>/result` altında tutulur.
+There are no Python packages to install. Commands and messages are in Turkish. You can write requests in any language the models understand.
 
-## Ayarlar ve güvenlik
+## Commands
 
-Genel ayarlar `%USERPROFILE%\.orkestra\config.json` içindedir. `ORK_HOME` bu dizini değiştirir. Projedeki `ork.json` önceliklidir. Süreler saniye, kota bekleme sınırı dakikadır.
+| Command | Meaning |
+| --- | --- |
+| `ork "request"` | Plan, write, test, review, apply |
+| `ork durum` | Status |
+| `ork rapor [id]` | Report of a run |
+| `ork devam [id]` | Resume a waiting or failed run |
+| `ork uygula <id>` | Apply a run that stopped on a conflict |
+| `ork geri-al <id>` | Undo an applied run |
+| `ork kontrol [--canli]` | Check the setup. `--canli` sends each model a short real request |
 
-```json
-{
-  "checks": [["python", "-m", "unittest", "discover"]],
-  "max_parallel": 3,
-  "timeout": 1800,
-  "check_timeout": 1800,
-  "wait_for_quota_minutes": 330,
-  "review": true
-}
-```
+Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options and settings are in the [Turkish README](README.tr.md), the design is in [SPEC.md](SPEC.md).
 
-Yalnızca güvendiğiniz projelerde çalıştırın. Proje kontrolleri ve paket kurulum betikleri kullanıcı yetkilerinizle çalışır. Bağımlılık dizinleri bağlantılar üzerinden paylaşılabilir. Git'in izlediği hassas dosyalar, model günlükleri ve yerel çalışma kayıtları gizli bilgi içerebilir. Bunları paylaşmadan önce gözden geçirin.
+## Measured once
 
-Sınama için bu depoda `python -m unittest discover -v` çalıştırın. Testler geçici Git depoları ve sahte model komutları kullanır.
+The same request (an expense tracker with a CLI, an HTML report and tests) took 530 seconds when tasks ran one after another and 263 seconds with parallel tasks. Claude was not called in the 263-second run. This is one run each, so expect different numbers.
+
+## Limits
+
+- Tested only on Windows 11. There is code for macOS and Linux, but it has not been tried.
+- Model names are set in `ork/config.py` and can be changed in `ork.json`. Your plan must give access to them.
+- Use it only in projects you trust. Project checks and package install scripts run with your user rights.
+- Your code is sent to the model providers you use. ork keeps untracked files such as `.env` and `*.pem` out, but files tracked by Git are included.
+- ork does not commit or push for you.
+
+Run the tests with `python -m unittest discover -v`. They use fake model commands and spend no quota.
+
+## License
+
+[MIT](LICENSE). This is an independent project, not affiliated with Anthropic, OpenAI or Google.
