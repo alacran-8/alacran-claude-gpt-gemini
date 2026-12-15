@@ -101,11 +101,15 @@ class Git:
         excludes.write_bytes(prior + b"\n" + IGNORE.encode())
         root = self.git(cwd, "rev-parse", "--show-toplevel", optional=True)
         self.root = p = Path(root or cwd).resolve()
-        if p == p.parent or p in (Path.home().resolve(), home()) or home() in p.parents:
+        temp = Path(tempfile.gettempdir()).resolve()
+        if p in (temp, *temp.parents, Path.home().resolve(), home()) or p == p.parent or home() in p.parents:
             raise ValueError("Bu dizinde çalışılamaz")
         if p in home().parents and not home().is_relative_to(p / ".orkestra"):
             raise ValueError("ORK_HOME proje dışında olmalı")
         if not root:
+            if p.name in ("Desktop", "Documents", "Downloads", "Masaüstü", "Belgeler") and \
+                    Path.home().resolve() in p.parents:
+                raise ValueError("Önce proje için ayrı bir klasör açın")
             if not init or any(os.path.lexists(d / ".git") for d in [p, *p.parents]) or \
                     self.git(p, "rev-parse", "--is-bare-repository", optional=True):
                 raise ValueError("Git deposu açılamadı")

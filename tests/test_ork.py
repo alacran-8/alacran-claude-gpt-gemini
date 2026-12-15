@@ -118,6 +118,20 @@ class Repo(unittest.TestCase):
         self.assertEqual(index, (self.root/".git/index").read_bytes())
         self.assertEqual(self.sql("SELECT outcome FROM calls WHERE provider='astra'"), [("ok",)])
 
+    def test_diagnostics_and_shared_folders_create_no_repository(self):
+        self.script()
+        plain = self.base/"plain"
+        desktop = self.base/"user/Desktop"
+        desktop.mkdir(parents=True)
+        plain.mkdir()
+        env = self.env | dict(TEMP=str(self.base), TMP=str(self.base), USERPROFILE=str(self.base/"user"))
+        for folder, command, code in ((plain, "kontrol", 0), (self.base, "do", 1), (desktop, "do", 1)):
+            res = sp.run([sys.executable, "-m", "ork", command], cwd=folder, env=env,
+                         capture_output=True, encoding="utf8", timeout=90)
+            self.assertEqual(res.returncode, code, res.stdout + res.stderr)
+            for name in (".git", ".orkestra", ".gitignore"):
+                self.assertFalse((folder/name).exists(), (folder, name))
+
     def test_switch_cooldown(self):
         self.script(astra=[{**QUOTA, "write": {"partial": "bad"}}], neon=[write(ok="done"), write(ok="again")])
         self.call("do", "--tur", "kod")

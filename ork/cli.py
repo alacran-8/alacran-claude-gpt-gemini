@@ -97,8 +97,6 @@ def dispatch(g, db, args):
     if cmd == "init":
         print("Proje hazır:", g.root)
         return 0
-    if cmd == "kontrol":
-        return control(db, cfg, args.canli)
     if cmd in ("durum", "rapor", "uygula", "geri-al", "devam"):
         if cmd in ("uygula", "geri-al") and not args.id:
             raise ValueError("Çalışma kimliği gerekli")
@@ -168,6 +166,11 @@ def main(argv=None):
             if not matches:
                 print("Uygun beceri bulunamadı.")
             return 0
+        if args.request == "kontrol":  # Diagnostics must not turn the current folder into a project.
+            (home()/".orkestra").mkdir(exist_ok=True)
+            db = Store(home())
+            with locked(db.path):
+                return control(db, config(home()), args.canli)
         with tempfile.TemporaryDirectory(dir=home()) as tmp:
             g = Git(Path.cwd(), Path(tmp), args.request not in ("durum", "rapor", "devam", "uygula", "geri-al"))
             db = Store(g.root)
