@@ -278,6 +278,20 @@ class Repo(unittest.TestCase):
         self.assertNotIn("+first", self.record("neon", 1)["prompt"])
         self.assertFalse((self.root/"stray").exists())
 
+    def test_fixed_findings_are_not_reported_as_remaining(self):
+        issues = [{"severity": "high", "file": "a", "detail": "Eksik"},
+                  {"severity": "low", "file": "a", "detail": "Ufak kusur"}]
+        self.script(astra=[write(a="first\n"*20), write(a="first\n"*20+"fixed")],
+                    neon=[{"text": {"ok": False, "issues": issues}}, {"text": {"ok": True, "issues": []}}])
+        out = self.call("go", "--tur", "kod")
+        self.assertNotIn("Eksik", out)
+        self.assertNotIn("Ufak kusur", out)
+
+    def test_unfixed_low_finding_is_reported(self):
+        self.script(astra=[write(a="first\n"*20)],
+                    neon=[{"text": {"ok": True, "issues": [{"severity": "low", "file": "a", "detail": "Ufak kusur"}]}}])
+        self.assertIn("Ufak kusur", self.call("go", "--tur", "kod"))
+
     def test_review_invalid(self):
         self.script(astra=[write(a="first\n"*20)], neon=[{"text": "all good"}])
         self.assertIn("inceleme yapılamadı", self.call("go", "--tur", "kod", code=1))

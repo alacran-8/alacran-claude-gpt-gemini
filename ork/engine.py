@@ -352,10 +352,11 @@ class Engine:
             note = "Bağımsız inceleme yapılamadı, aynı model inceledi"
             if totals[provider] > sum(totals.values()) / 2 and note not in r["issues"]:
                 self.note(note)
-            for x in issues:
-                if x["severity"] == "low" or step and x["severity"] == "medium":
-                    self.note(x["file"] + ": " + x["detail"])
+            # Only findings that nobody will fix remain open.
+            open_issues = [x["file"] + ": " + x["detail"] for x in issues]
             if not any(x["severity"] == "high" or not step and x["severity"] == "medium" for x in issues):
+                for text in open_issues:
+                    self.note(text)
                 return "apply"
             details = json.dumps(issues, ensure_ascii=False)[:4000]
             if step:
@@ -366,6 +367,8 @@ class Engine:
                     if type(decision["accept"]) is not bool or not isinstance(decision["instructions"], str):
                         raise ValueError
                     if decision["accept"]:
+                        for text in open_issues:
+                            self.note(text)
                         return "apply"
                     details += "\n" + decision["instructions"]
                 except (TypeError, KeyError, ValueError):
