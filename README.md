@@ -8,7 +8,9 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
 ![Windows 11](https://img.shields.io/badge/tested%20on-Windows%2011-5a6470)
 
-You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team, and Claude leads it. You tell Claude what you want and the rest is automatic. Claude looks at the job, decides on its own whether it needs the team, and starts `ork` itself. Claude is the main architect: it sets the direction and makes the critical decisions. Gemini plans the tasks and writes tests, ChatGPT writes the code. A Python program runs the checks and puts the finished change in your project.
+You pay for Claude, ChatGPT and Gemini, but they do not work together. `ork` makes them one team, and Claude leads it. You tell Claude what you want and the rest is automatic. Claude looks at the job, decides on its own whether it needs the team, and starts `ork` itself. Claude is the main architect: it sets the direction and makes the critical decisions. Gemini plans the tasks and writes tests, ChatGPT writes the code. A Python program runs everything in between.
+
+The project has two goals: to use the three AIs together, and to run the work between them [with Python](#why-python-sits-in-the-middle) instead of a chat.
 
 ```text
 You:     Skip empty lines on import and add tests
@@ -16,7 +18,7 @@ Claude:  (decides on its own and runs)
          ork "Skip empty lines on import and add tests"
 ```
 
-[Install](#install) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
+[Install](#install) · [Why Python](#why-python-sits-in-the-middle) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
 ## Why use it
 
@@ -28,6 +30,21 @@ Claude:  (decides on its own and runs)
 - **Tasks run at the same time.** The plan fixes how the parts fit together first, so code and tests can be written in parallel.
 - **Your files stay safe.** Models work in separate copies of the project (Git worktrees). If you edited the same files meanwhile, nothing is applied.
 - **No API bill.** API key variables are removed before the tools start, so they use your subscription logins.
+
+## Why Python sits in the middle
+
+The three AIs could also talk to each other directly. Then every message, every wait and every "is it done yet?" would use up your subscription quota, and you would have to take a model's word that the tests pass. In `ork` the models do not chat with each other. Python gives each one its task, takes the result and starts the next step.
+
+| | If the models talked to each other | With Python in the middle |
+| --- | --- | --- |
+| **Quota** | Waiting and messaging cost tokens too | Waiting, running tests and merging files cost no tokens |
+| **Tests** | A model can say "tests pass" and be wrong | Python runs the tests, and work that fails them does not enter your project |
+| **Rules** | Can be forgotten in a long chat | Written in code and applied the same way in every run |
+| **Files** | Models can overwrite each other's work in the same file | Each task works in its own copy, and Python merges them |
+| **Quota runs out** | The chat stops halfway | Python switches to the other model or waits |
+| **Interrupted** | You explain again where things were | Every stage is saved on disk, and `ork devam` resumes it |
+
+In short, AI does the work that needs thinking, and Python does the work that has exact rules. Python cannot tell whether code is good. The tests and the second model's review are there for that. If your project has no tests, that safety net is weaker.
 
 ## How it works
 

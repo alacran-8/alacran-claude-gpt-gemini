@@ -8,7 +8,9 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f5f9e)
 ![Windows 11](https://img.shields.io/badge/denendi-Windows%2011-5a6470)
 
-Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar, ekibi Claude yönetir. Ne istediğini Claude'a söylersin, gerisi otomatiktir. Claude işe bakar, ekibin gerekip gerekmediğine kendisi karar verir ve `ork`u kendisi başlatır. Claude ana mimardır: yönü belirler, kritik kararları verir. Gemini görevleri planlar ve test yazar, ChatGPT kodu yazar. Kontrolleri bir Python programı çalıştırır ve biten değişikliği projene koyar.
+Claude, ChatGPT ve Gemini'ye para ödüyorsun ama birlikte çalışmıyorlar. `ork` üçünü tek ekip yapar, ekibi Claude yönetir. Ne istediğini Claude'a söylersin, gerisi otomatiktir. Claude işe bakar, ekibin gerekip gerekmediğine kendisi karar verir ve `ork`u kendisi başlatır. Claude ana mimardır: yönü belirler, kritik kararları verir. Gemini görevleri planlar ve test yazar, ChatGPT kodu yazar. Aradaki her şeyi bir Python programı yürütür.
+
+Projenin iki amacı var: üç yapay zekayı birlikte kullanmak ve aralarındaki işi sohbetle değil, [Python ile yürütmek](#neden-arada-python-var).
 
 ```text
 Sen:     İçe aktarmada boş satırları atla ve test ekle
@@ -16,7 +18,7 @@ Claude:  (kendisi karar verir ve çalıştırır)
          ork "İçe aktarmada boş satırları atla ve test ekle"
 ```
 
-[Kurulum](#kurulum) · [Nasıl çalışır](#nasıl-çalışır) · [Gerçek bir çalışma](#gerçek-bir-çalışma) · [Kullanım](#kullanım) · [Sorular](#sorular)
+[Kurulum](#kurulum) · [Neden Python](#neden-arada-python-var) · [Nasıl çalışır](#nasıl-çalışır) · [Gerçek bir çalışma](#gerçek-bir-çalışma) · [Kullanım](#kullanım) · [Sorular](#sorular)
 
 ## Neden kullanılır
 
@@ -28,6 +30,21 @@ Claude:  (kendisi karar verir ve çalıştırır)
 - **Görevler aynı anda yürür.** Plan önce parçaların nasıl birleşeceğini belirler, kod ve testler aynı anda yazılır.
 - **Dosyaların güvende kalır.** Modeller projenin ayrı kopyalarında (Git worktree) çalışır. Bu sırada aynı dosyaları sen de değiştirdiysen hiçbir şey uygulanmaz.
 - **API faturası çıkmaz.** API anahtarı değişkenleri araçlar başlamadan silinir, araçlar abonelik oturumlarınla çalışır.
+
+## Neden arada Python var
+
+Üç yapay zeka doğrudan birbiriyle de konuşabilirdi. O zaman her mesaj, her bekleme ve her "bitti mi?" sorusu abonelik kotandan yerdi. Testlerin geçip geçmediğini de modelin sözünden öğrenirdin. `ork` içinde modeller birbiriyle sohbet etmez. Python her birine görevini verir, sonucu alır ve sıradaki adımı başlatır.
+
+| | Modeller kendi aralarında konuşsa | Arada Python olunca |
+| --- | --- | --- |
+| **Kota** | Beklemek ve haberleşmek de token harcar | Beklemek, test çalıştırmak ve dosya birleştirmek token harcamaz |
+| **Testler** | Model "testler geçti" diyebilir, yanılabilir | Testi Python çalıştırır, geçmeyen iş projene girmez |
+| **Kurallar** | Uzun sohbette unutulabilir | Koda yazılıdır, her çalışmada aynı uygulanır |
+| **Dosyalar** | Aynı dosyada birbirinin işini ezebilir | Her görev ayrı kopyada yapılır, Python birleştirir |
+| **Kota bitince** | Sohbet yarıda kalır | Python öbür modele geçer ya da bekler |
+| **Yarıda kesilince** | Nerede kalındığını yeniden anlatman gerekir | Her aşama diskte kayıtlıdır, `ork devam` sürdürür |
+
+Kısacası düşünmek gereken işi yapay zeka, kesin kuralı olan işi Python yapar. Python kodun iyi olup olmadığını anlamaz. Onun için testler ve ikinci modelin incelemesi vardır. Projende hiç test yoksa güvence de zayıflar.
 
 ## Nasıl çalışır
 
