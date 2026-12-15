@@ -32,15 +32,21 @@ flowchart TD
     A["You describe the change"] --> B["Gemini makes a plan"]
     B --> C["ChatGPT writes the code"]
     B --> D["Gemini writes tests and docs"]
-    C --> E{"Do the project checks pass?"}
+    C --> E(["Do the project checks pass?"])
     D --> E
     E -- No --> F["The models fix it"]
     F --> E
-    E -- Yes --> G{"Does the review find a real problem?"}
+    E -- Yes --> G(["Does the review find a real problem?"])
     G -- Yes --> F
     G -- No --> H["The change is in your project, not committed"]
     F -. Still stuck .-> I["Claude decides"]
     I -.-> F
+    classDef gemini fill:#dbe8ff,stroke:#3f78c9,color:#14181d
+    classDef gpt fill:#d5f2e3,stroke:#2f8a5f,color:#14181d
+    classDef claude fill:#fde3d6,stroke:#c4623a,color:#14181d
+    class B,D gemini
+    class C gpt
+    class I claude
 ```
 
 | Who | Job |

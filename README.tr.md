@@ -32,15 +32,21 @@ flowchart TD
     A["Ne istediğini yazarsın"] --> B["Gemini plan yapar"]
     B --> C["ChatGPT kodu yazar"]
     B --> D["Gemini test ve belge yazar"]
-    C --> E{"Proje kontrolleri geçti mi?"}
+    C --> E(["Proje kontrolleri geçti mi?"])
     D --> E
     E -- Hayır --> F["Modeller düzeltir"]
     F --> E
-    E -- Evet --> G{"İnceleme gerçek bir sorun buldu mu?"}
+    E -- Evet --> G(["İnceleme gerçek bir sorun buldu mu?"])
     G -- Evet --> F
     G -- Hayır --> H["Değişiklik projende, commit edilmemiş halde"]
     F -. Hâlâ takılıyorsa .-> I["Claude karar verir"]
     I -.-> F
+    classDef gemini fill:#dbe8ff,stroke:#3f78c9,color:#14181d
+    classDef gpt fill:#d5f2e3,stroke:#2f8a5f,color:#14181d
+    classDef claude fill:#fde3d6,stroke:#c4623a,color:#14181d
+    class B,D gemini
+    class C gpt
+    class I claude
 ```
 
 | Kim | Görevi |

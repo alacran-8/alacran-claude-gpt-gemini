@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 450" role="img" aria-label="One request goes to ork. Gemini plans and writes tests, ChatGPT writes the code, Claude decides only if needed. The checked change lands in your project.">
 <rect width="912" height="450" rx="14" fill="#14181d"/>
-<text x="40" y="66" font-size="38" fill="#f2f0ea" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">alacran-claude-gpt-gemini</text>
-<text x="40" y="102" font-size="21" fill="#aeb6bf" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">One request, three AI subscriptions, one tested change.</text>
+<text x="40" y="82" font-size="29" fill="#f2f0ea" font-weight="700" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">One request, three AI subscriptions, one tested change</text>
 <path d="M244 256C290 256 290 176 336 176M620 176C664 176 664 256 708 256" fill="none" stroke="#8ab8ff" stroke-width="3" stroke-linecap="round"/>
 <path d="M244 256C290 256 290 256 336 256M620 256C664 256 664 256 708 256" fill="none" stroke="#74d3a5" stroke-width="3" stroke-linecap="round"/>
 <path d="M244 256C290 256 290 336 336 336M620 336C664 336 664 256 708 256" fill="none" stroke="#f2a07b" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 8"/>
