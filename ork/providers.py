@@ -81,17 +81,20 @@ def usage():
     return rows
 
 
-def arguments(provider, model, effort, readonly, prompt):
+EFFORT = "medium"  # user decision: same effort for every model and job
+
+
+def arguments(provider, model, readonly, prompt):
     if provider == "astra":
         return ["exec", "--json", "--ephemeral", "--ignore-user-config", "-c",
                 'windows.sandbox="elevated"', "-c", "skills.include_instructions=false",
                 "-c", "skills.bundled.enabled=false", "--disable", "plugins", "--disable", "apps",
                 "--disable", "multi_agent", "--skip-git-repo-check", "-m", model, "-c",
-                f'model_reasoning_effort="{effort}"', "-s", "read-only" if readonly else "workspace-write", "-"]
+                f'model_reasoning_effort="{EFFORT}"', "-s", "read-only" if readonly else "workspace-write", "-"]
     if provider == "neon":
         return ["--mode", "auto", "--sandbox", "--disable-slash-commands", "--output-format",
                 "json", "--model", model, "--print=" + prompt]
-    return ["-p", "--model", model, "--effort", "medium", "--tools", "", "--setting-sources", "",
+    return ["-p", "--model", model, "--effort", EFFORT, "--tools", "", "--setting-sources", "",
             "--strict-mcp-config", "--no-session-persistence", "--output-format", "json",
             "--system-prompt", "Decide from the supplied facts. Be concise."]
 
@@ -142,10 +145,10 @@ class Providers:
             self.db.cool("neon", max(low), "quota")
             self.db.event(self.rid, "neon: kota düşük")
 
-    def call(self, provider, purpose, prompt, cwd, effort="medium", readonly=True):
+    def call(self, provider, purpose, prompt, cwd, readonly=True):
         model = self.cfg["models"][provider]
         if provider == "neon":
-            model += "-" + effort
+            model += "-" + EFFORT
         start = time.monotonic()
         out = err = ""
         code = 0
@@ -161,7 +164,7 @@ class Providers:
                     brief = Path(f.name)
                     f.write(prompt)
                 prompt = "Read .ork-brief.md and do it"
-            args = arguments(provider, model, effort, readonly, prompt)
+            args = arguments(provider, model, readonly, prompt)
             code, out, err = run(exe + args, cwd, self.cfg["timeout"],
                                  None if provider == "neon" else prompt)
             r.text, failure, u = parse(provider, out)
@@ -205,6 +208,6 @@ class Providers:
             r.error = r.error.strip()[:300]
             self.db.event(self.rid, f"{provider}: {r.error_kind}")
         self.db.sql("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)", self.rid, provider,
-                    model, effort, purpose, r.tokens_in, r.tokens_cached, r.tokens_out,
+                    model, EFFORT, purpose, r.tokens_in, r.tokens_cached, r.tokens_out,
                     r.seconds, r.error_kind or "ok")
         return r

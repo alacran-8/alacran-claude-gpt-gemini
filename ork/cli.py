@@ -133,7 +133,7 @@ def dispatch(g, db, args):
             plan = json.loads(args.plan.read_text("utf-8-sig"))
         elif args.tur:
             plan = dict(summary=cmd, needs_architect=False, question="", tasks=[
-                dict(id="1", title=cmd, prompt=cmd, kind=KINDS[args.tur], files=[], deps=[], effort="medium")])
+                dict(id="1", title=cmd, prompt=cmd, kind=KINDS[args.tur], files=[], deps=[])])
         r = Engine.new(g, db, cfg, cmd, plan, cfg["review"] and not args.incelemesiz,
                        args.skill, args.skillsiz).execute()
     return report(g, db, r)

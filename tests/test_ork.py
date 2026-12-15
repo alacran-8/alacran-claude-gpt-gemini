@@ -14,6 +14,7 @@ from unittest.mock import patch
 from ork import checks, prompts, providers
 from ork.gitops import Git, detach, junctions, link
 from ork.config import alive, locked, run
+from ork.providers import arguments
 
 ROOT = Path(__file__).resolve().parents[1]
 FAKE = str(ROOT/"tests/fake_cli.py")
@@ -23,7 +24,7 @@ BAD = ["python", "-c", "raise AssertionError('broken')"]
 
 
 def task(i=1, kind="code", files=None, deps=None):
-    return dict(id=i, kind=kind, title=f"İş {i}", files=files or [], prompt="Implement", deps=deps or [], effort="medium")
+    return dict(id=i, kind=kind, title=f"İş {i}", files=files or [], prompt="Implement", deps=deps or [])
 
 
 def plan(*tasks, architect=False):
@@ -291,6 +292,15 @@ class Repo(unittest.TestCase):
         self.script(astra=[write(a="first\n"*20)],
                     neon=[{"text": {"ok": True, "issues": [{"severity": "low", "file": "a", "detail": "Ufak kusur"}]}}])
         self.assertIn("Ufak kusur", self.call("go", "--tur", "kod"))
+
+    def test_every_provider_uses_medium(self):
+        for provider, flag in (("astra", 'model_reasoning_effort="medium"'), ("claude", "medium")):
+            self.assertIn(flag, arguments(provider, "m", True, "x"))
+        self.script(astra=[QUOTA], neon=[write(a="ok")])
+        self.call("go", "--tur", "kod")
+        args = self.record("neon", 0)["args"]
+        self.assertEqual(args[args.index("--model")+1], "gemini-4-neon-medium")
+        self.assertEqual(self.sql("SELECT DISTINCT effort FROM calls"), [("medium",)])
 
     def test_review_invalid(self):
         self.script(astra=[write(a="first\n"*20)], neon=[{"text": "all good"}])

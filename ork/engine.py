@@ -67,7 +67,7 @@ class Engine:
             self.stop.wait(max(.1, earliest - time.time()))
         raise Waiting
 
-    def readonly(self, provider, purpose, prompt, effort="medium"):
+    def readonly(self, provider, purpose, prompt):
         if provider in self.db.cooldowns():
             return None
         if provider == "claude":
@@ -75,7 +75,7 @@ class Engine:
         else:
             p = self.g.checkout(self.g.folder / "read", deps=False)
             try:
-                res = self.api.call(provider, purpose, prompt, p, effort)
+                res = self.api.call(provider, purpose, prompt, p)
             finally:
                 self.g.remove(p)
         return res.text if res.ok else None
@@ -124,7 +124,7 @@ class Engine:
             prompt = ("Decide in <=200 Turkish words.\n" + r["request"] + "\n" + plan.get("question", "")
                       + "\n" + "\n".join(t["title"] for t in plan["tasks"])[:2000])
             text = self.readonly("claude", "architecture", prompt) or \
-                self.readonly("astra", "architecture", prompt, "high")
+                self.readonly("astra", "architecture", prompt)
             self.save(decision=" ".join((text or "").split()[:200]))
         if r.get("decision") and not research:
             p = g.int / "DECISIONS.md"
@@ -167,7 +167,7 @@ class Engine:
                 text = self.db.cache(key) if read else None
                 if text is None:
                     with skills.deliver(p, self.selected([t])) as instructions:
-                        res = self.api.call(provider, "task", prompt + instructions, p, t["effort"], read)
+                        res = self.api.call(provider, "task", prompt + instructions, p, read)
                     if not res.ok and res.reset_at:
                         continue
                     attempts[provider] += 1
@@ -249,7 +249,7 @@ class Engine:
         while True:
             provider = self.available(order)[0]
             with skills.deliver(g.int, selected) as instructions:
-                res = self.api.call(provider, "fix", prompt + instructions, g.int, "medium", False)
+                res = self.api.call(provider, "fix", prompt + instructions, g.int, False)
             if not res.reset_at:
                 break
             g.checkout(g.int, deps=False)
