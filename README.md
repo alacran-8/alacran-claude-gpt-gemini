@@ -180,7 +180,7 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
 
 Commands and messages are in Turkish. You can write requests in any language the models understand.
 
-Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options and settings are in the [Turkish section](#ayarlar-ve-güvenlik), the design is in [SPEC.md](SPEC.md).
+Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options and settings are in the [Turkish section](#kullanım), the design is in [SPEC.md](SPEC.md).
 
 ## Questions
 
