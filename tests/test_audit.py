@@ -10,7 +10,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from ork import checks, cli, prompts, skills
+from ork import checks, cli, prompts, providers, skills
 from ork.config import config
 from ork.engine import Engine, Waiting
 from ork.gitops import Git, excluded
@@ -80,9 +80,11 @@ class Audit(Local):
         bad = {"error": "broken"}
         self.script(astra=[bad, bad, write(a="ok")], neon=[bad, bad], claude=[{"text": "advice"}])
         call = self.engine.api.call
-        def verify(model, purpose, prompt, cwd, *args):
+        def verify(model, purpose, prompt, cwd, readonly=True, task=""):
             self.assertTrue(cwd.is_dir())
-            return call(model, purpose, prompt, cwd, *args)
+            if purpose == "task":
+                self.assertEqual(task, "1")
+            return call(model, purpose, prompt, cwd, readonly, task=task)
         with patch.object(self.engine.api, "call", verify):
             self.engine.worker(task("1"), "")
         self.assertIn("Advice: advice", self.record("astra", 2)["prompt"])
@@ -144,6 +146,9 @@ class Audit(Local):
             self.db.cool(name, time.time()+600, "quota")
         with self.assertRaises(Waiting):
             self.engine.fix("astra", "err")
+        self.assertEqual(self.db.waiting(), "quota")
+        self.db.cool("neon", time.time()+300, "network")
+        self.assertEqual(self.db.waiting(), "network")
         self.assertEqual(self.r["fixes"], 0)
 
     def test_wrapped_plan_review_decision_and_validation(self):
@@ -160,7 +165,7 @@ class Audit(Local):
     def test_truncated_review_names_partial_and_remaining(self):
         self.review_ready()
         self.script(neon=[GOOD])
-        self.g.git.side_effect = ["diff --git a/a b/a\n+a\ndiff --git a/b b/b\n+" + "x"*61000,
+        self.g.git.side_effect = ["", "diff --git a/a b/a\n+a\ndiff --git a/b b/b\n+" + "x"*61000,
                                   "a\0b\0c.js\0"]
         self.engine.review()
         prompt = self.record("neon")["prompt"]
@@ -391,3 +396,57 @@ class Skills(Local):
         self.assertEqual(g.stage(self.g.int), "tree")
         g.git.assert_any_call(self.g.int, "update-index", "--force-remove", "-z", "--stdin",
                               data=staged.encode())
+
+    def test_remove_recovers_after_git_unregisters_first(self):
+        p = self.g.checkout(self.g.folder/"tx")
+        real = self.g.git
+
+        def half(cwd, *args, **kw):
+            if args[:2] == ("worktree", "remove"):
+                real(cwd, *args, **kw)
+                (p/"left").mkdir(parents=True)
+                raise RuntimeError("failed to delete: Permission denied")
+            return real(cwd, *args, **kw)
+        with patch.object(self.g, "git", side_effect=half):
+            self.g.remove(p)
+        self.assertFalse(p.exists())
+        self.assertTrue(self.g.checkout(p).exists())
+
+    def test_recovered_reconnect_is_not_a_failure(self):
+        notice = '{"type":"error","message":"Reconnecting... 1/5"}\n'
+        done = '{"type":"turn.completed","usage":{}}\n'
+        failed = '{"type":"turn.failed","error":"broken"}\n'
+        self.assertEqual(providers.parse("astra", notice+done)[1], "")
+        self.assertIn("Reconnecting", providers.parse("astra", notice)[1])
+        self.assertIn("broken", providers.parse("astra", notice+failed)[1])
+
+    def test_running_call_is_cut_only_after_a_lasting_outage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            api = providers.Providers(Mock(path=Path(tmp)), dict(models=dict(astra="m"), timeout=60), "r")
+            env = {k: v for k, v in os.environ.items() if k != "ORK_CODEX_BIN"}
+            hang = [sys.executable, "-c", "import sys,time; sys.stdin.read(); time.sleep(60)"]
+            with patch.dict(os.environ, env, clear=True), patch("ork.config.PROBE", .1), \
+                    patch.object(providers, "binary", return_value=hang), \
+                    patch.object(providers, "NETWORK_LOST", .3), \
+                    patch.object(providers, "online", side_effect=[True, False, True] + [False]*99) as probe:
+                r = api.call("astra", "task", "p", Path(tmp))
+            self.assertEqual((r.ok, r.error_kind), (False, "network"))
+            self.assertTrue(r.reset_at)
+            self.assertLess(r.seconds, 30)
+            self.assertGreater(probe.call_count, 4)  # the short first drop did not end the call
+
+    def test_network_failure_waits_but_not_forever(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Mock(path=Path(tmp))
+            api = providers.Providers(db, dict(models=dict(neon="m"), timeout=5), "r")
+            env = {k: v for k, v in os.environ.items() if k != "ORK_AGY_BIN"}
+            with patch.dict(os.environ, env, clear=True), \
+                    patch.object(providers, "binary", return_value=["x"]), \
+                    patch.object(providers, "run", return_value=(1, "", "dial tcp 1.2.3.4:443: i/o timeout")) as run_:
+                with patch.object(providers, "online", return_value=False):
+                    self.assertTrue(api.call("neon", "task", "p", Path(tmp)).reset_at)
+                    run_.assert_not_called()
+                with patch.object(providers, "online", return_value=True):
+                    results = [api.call("neon", "task", "p", Path(tmp)) for _ in range(6)]
+            self.assertEqual({r.error_kind for r in results}, {"network"})
+            self.assertEqual([bool(r.reset_at) for r in results], [True]*5 + [False])

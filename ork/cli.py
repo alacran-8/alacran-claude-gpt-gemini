@@ -1,5 +1,7 @@
 import argparse
 import json
+import os
+import re
 import subprocess as sp
 import sys
 import tempfile
@@ -7,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import skills
-from .config import config, home, locked, run
+from .config import config, home, launcher_env, locked, run
 from .engine import Engine
 from .gitops import Git, MANIFEST
 from .prompts import READ
@@ -26,6 +28,9 @@ HELP = """Kullanım
   ork uygula <kimlik>
   ork geri-al <kimlik>
   ork kontrol [--canli]
+  ork --stdin
+  ork sahne [--ac kimlik]
+  ork sahne --kisayol
 
 --canli her modele kısa bir gerçek istek gönderir.
 """
@@ -93,6 +98,62 @@ def control(db, cfg, live):
     return 0
 
 
+BALLOON = """
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$tray = New-Object System.Windows.Forms.NotifyIcon
+try {
+    $tray.Icon = [Drawing.Icon]::new($env:ORK_ICON)
+    $tray.add_BalloonTipClicked({
+        Start-Process -FilePath $env:ORK_PYTHON -WorkingDirectory $env:ORK_REPO -WindowStyle Hidden -ArgumentList '-m','ork','sahne','--ac',$env:ORK_RUN
+        $tray.Visible = $false
+    })
+    $tray.Visible = $true
+    $tray.ShowBalloonTip(60000, $env:ORK_TITLE, $env:ORK_BODY, [Windows.Forms.ToolTipIcon]::Info)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($tray.Visible -and $clock.ElapsedMilliseconds -lt 60000) {
+        [Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 100
+    }
+} finally { $tray.Dispose() }
+"""
+
+
+def notify(cfg, project_name, run_dict):
+    if os.name != "nt" or not cfg.get("notify", True):
+        return
+    try:
+        titles = dict(basarili="Bitti", basarisiz="Başarısız", cakisma="Çakışma",
+                      bekliyor="Durduruldu" if run_dict.get("stopped") else
+                      "İnternet bekliyor" if run_dict.get("waiting") == "network" else
+                      "Kota bekliyor" if run_dict.get("waiting") else "Bekliyor")
+        repo = Path(__file__).resolve().parents[1]
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        env = dict(launcher_env(), ORK_TITLE=titles[run_dict["status"]],
+                   ORK_BODY=f"{project_name}: {run_dict['request'][:100]}", ORK_RUN=run_dict["id"],
+                   ORK_PYTHON=str(pythonw) if pythonw.is_file() else sys.executable,
+                   ORK_REPO=str(repo), ORK_ICON=str(repo / "ork/web/orkestra.ico"))
+        exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        sp.Popen([str(exe), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", BALLOON],
+                 cwd=repo, env=env, creationflags=sp.CREATE_NO_WINDOW | sp.CREATE_NEW_PROCESS_GROUP,
+                 stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    except Exception:
+        pass  # Desktop integration must never affect the run result.
+
+
+def execute(job, cfg, project):
+    # A stop request that arrived too late must not stop the next attempt.
+    (job.g.root / ".orkestra/stop").unlink(missing_ok=True)
+    job.db.event(job.rid, "Başlatıldı")
+    if os.environ.pop("ORK_SCENE_STARTUP", None):
+        print(job.rid, flush=True)
+        sys.stdout = sys.stderr
+    result = job.execute()
+    notify(cfg, project, result)
+    return result
+
+
 def dispatch(g, db, args):
     cmd = args.request
     cfg = config(g.root)
@@ -112,7 +173,7 @@ def dispatch(g, db, args):
                 if r["issues"]:
                     r["issues"].pop()  # The previous failure remains in events.
                 db.save(r)
-            Engine(g, db, cfg, r).execute()
+            r = execute(Engine(g, db, cfg, r), cfg, g.root.name)
         elif cmd in ("uygula", "geri-al"):
             undo = cmd == "geri-al"
             if r["phase"] != "done" or undo != r["applied"]:
@@ -126,6 +187,8 @@ def dispatch(g, db, args):
             finally:
                 g.cleanup()
     else:
+        if cmd is None:
+            cmd = args.text
         if args.id:
             raise ValueError("İsteği tırnak içinde yazın")
         plan = None
@@ -134,8 +197,9 @@ def dispatch(g, db, args):
         elif args.tur:
             plan = dict(summary=cmd, needs_architect=False, question="", tasks=[
                 dict(id="1", title=cmd, prompt=cmd, kind=KINDS[args.tur], files=[], deps=[])])
-        r = Engine.new(g, db, cfg, cmd, plan, cfg["review"] and not args.incelemesiz,
-                       args.skill, args.skillsiz).execute()
+        job = Engine.new(g, db, cfg, cmd, plan, cfg["review"] and not args.incelemesiz,
+                         args.skill, args.skillsiz)
+        r = execute(job, cfg, g.root.name)
     return report(g, db, r)
 
 
@@ -144,7 +208,9 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = Parser(prog="ork", allow_abbrev=False)
-    parser.add_argument("request", metavar="istek")
+    parser.add_argument("request", metavar="istek", nargs="?")
+    parser.add_argument("--stdin", action="store_true")
+    parser.add_argument("--ac")
     parser.add_argument("id", nargs="?")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--plan", type=Path)
@@ -154,8 +220,22 @@ def main(argv=None):
     group.add_argument("--skillsiz", action="store_true")
     parser.add_argument("--incelemesiz", action="store_true")
     parser.add_argument("--canli", action="store_true")
+    parser.add_argument("--kisayol", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.stdin == (args.request is not None):
+            parser.error("istek")
+        if args.stdin:
+            args.text = sys.stdin.buffer.read().decode("utf-8")
+            if not args.text.strip():
+                raise ValueError("İstek gerekli")
+        if args.request == "sahne":
+            from .scene import run_scene
+            if args.ac is not None and (args.kisayol or not re.fullmatch("[0-9a-f]{12}", args.ac)):
+                raise ValueError("Geçersiz çalışma kimliği")
+            return run_scene(shortcut=args.kisayol, run_id=args.ac)
+        if args.kisayol or args.ac is not None:
+            parser.error("--kisayol")
         home().mkdir(parents=True, exist_ok=True)
         if args.request == "skill":
             if not args.id:

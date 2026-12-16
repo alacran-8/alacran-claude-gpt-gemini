@@ -49,6 +49,15 @@ On first run create (through the integration result, never overwriting an existi
 Progress: one line per phase change on stderr. Final report on stdout, <=20 lines / ~200 tokens: durum, yapılanlar, modeller (provider: call count, in/cached/out tokens), testler, kalan sorunlar, değişen dosyalar (count + first 8).
 Also `ork.cmd` and `ork` (sh) launchers in the repo's bin/, calling `python -m ork` with PYTHONPATH set to the repo, quoting args safely and preserving Turkish characters.
 
+## Live viewer
+`ork sahne` opens the Sahne/Şema viewer on a random loopback port, without Git or a project lock. The API requires the local Host and a session token. The server stops after 180 idle seconds. On Windows, `ork sahne --kisayol` creates a desktop shortcut. Completion balloons open `ork sahne --ac <12 lowercase hex digits>`. Set `notify` to false to disable them.
+Engine registers project roots in global.db. Project state.db stores full prompts and successful answers in trace, linked to calls by rowid. Treat these files as sensitive. Older runs show approximate timing without message details.
+
+### Job controls and statistics
+GET /api/runs lists registered project IDs and names. GET /api/run includes applied, undone and stopped flags. GET /api/stats aggregates all registered runs and model calls using read-only SQLite connections. Success rates are fractions, missing usage is null and the published Claude comparison is labeled `tahmin`.
+
+POST /api/start accepts a project ID and request. The CLI reads the request literally as UTF-8 via `--stdin`. POST /api/stop, /api/resume and /api/undo accept project and run IDs. Controls require the exact loopback Host and Origin, X-Ork-Token and a JSON body of at most 65536 bytes. A matching `.orkestra/stop` cancels active work and saves `bekliyor` with `stopped=true`. Resume uses `ork devam` and undo uses `ork geri-al`.
+
 ## Tests (unittest, tests/, no network, no real models)
 A fake CLI script (tests/fake_cli.py) acting as codex/agy/claude through the ORK_*_BIN overrides, scripted by a JSON scenario file. Cover: happy path end to end; codex quota -> switch to neon, cooldown persisted; both out -> bekliyor -> devam finishes without redoing done tasks; claude unavailable but run completes; fix loop escalation order and cap; test-weakening guard; failed check never applied; dirty tree + untracked preserved and user index untouched; conflict when user edits a file mid-run; parallel non-overlapping tasks and serialization of overlapping; junction safety; .env never reaching a worktree; successful text that mentions "quota" is not a quota error; CRLF files with autocrlf=true; geri-al.
 README.md: short Turkish usage.

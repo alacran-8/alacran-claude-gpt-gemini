@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import sqlite3
@@ -6,12 +7,14 @@ import sys
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from ork import checks, prompts, providers
+from ork import checks, cli, config, engine, prompts, providers
+from ork.store import Store
 from ork.gitops import Git, detach, junctions, link
 from ork.config import alive, locked, run
 from ork.providers import arguments
@@ -55,7 +58,7 @@ class Repo(unittest.TestCase):
         self.settings()
 
     def settings(self, checks=None, **more):
-        data = dict(wait_for_quota_minutes=0, checks=[OK] if checks is None else checks, **more)
+        data = dict(wait_for_quota_minutes=0, notify=False, checks=[OK] if checks is None else checks, **more)
         (self.root/"ork.json").write_text(json.dumps(data), encoding="utf8")
 
     def git(self, *args):
@@ -176,6 +179,74 @@ class Repo(unittest.TestCase):
             finally:
                 g.cleanup()
 
+    def test_stdin_is_always_a_utf8_request(self):
+        requests = ("durum", "geri-al", "-x", "İş: çığ, şüphe ve ölçü")
+        self.script(neon=[{"text": plan()} for request in requests],
+                    astra=[write(result=request) for request in requests])
+        for index, request in enumerate(requests, 1):
+            with self.subTest(request=request):
+                result = sp.run([sys.executable, "-m", "ork", "--stdin"], cwd=self.root, env=self.env,
+                                input=request.encode("utf8"), capture_output=True, timeout=90)
+                self.assertEqual(result.returncode, 0, result.stderr.decode("utf8", "replace"))
+                rows = self.sql("SELECT data FROM runs ORDER BY rowid")
+                self.assertEqual(len(rows), index)
+                self.assertEqual(json.loads(rows[-1][0])["request"], request)
+                self.assertEqual((self.root/"result").read_text("utf8"), request)
+
+    def test_stop_cancels_active_provider_and_resume_finishes(self):
+        self.home.mkdir(exist_ok=True)
+        self.script(astra=[{"sleep": 15, **write(interrupted="bad")}, write(first="ok"), write(second="ok")])
+        with patch.dict(os.environ, self.env, clear=True), tempfile.TemporaryDirectory(dir=self.home) as tmp:
+            git = Git(self.root, Path(tmp), True)
+            store = Store(git.root)
+            job = engine.Engine.new(git, store, config.config(git.root), "stop test",
+                                    plan(task(), task(2, deps=[1])), False)
+            stop = store.path/"stop"
+            with patch.object(config, "cancel", wraps=config.cancel) as cancel, \
+                 patch.object(engine, "cancel", cancel, create=True), \
+                 patch.object(job.api, "call", wraps=job.api.call) as calls, \
+                 ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(job.execute)
+                started = self.base/"astra-0.json"
+                deadline = time.monotonic() + 15
+                while not started.exists() and not future.done() and time.monotonic() < deadline:
+                    time.sleep(.02)
+                try:
+                    self.assertTrue(started.exists(), "Provider did not start")
+                    stop.write_text(job.rid + "\n", "ascii")
+                    result = future.result(timeout=10)
+                finally:
+                    if not future.done():
+                        job.stop.set()
+                        config.cancel()
+                cancel.assert_called()
+                self.assertTrue(job.stop.is_set())
+                self.assertEqual(calls.call_count, 1)
+                self.assertEqual(calls.call_args.args[0], "astra")
+            self.assertFalse(stop.exists())
+            self.assertFalse((self.root/"interrupted").exists())
+            for state in (result, store.get(job.rid)):
+                self.assertEqual(state["status"], "bekliyor")
+                self.assertIs(state["stopped"], True)
+            self.call("devam", job.rid)
+            resumed = store.get(job.rid)
+            self.assertEqual(resumed["status"], "basarili")
+            self.assertFalse(resumed.get("stopped"))
+            for name in ("first", "second"):
+                self.assertEqual((self.root/name).read_text(), "ok")
+
+    def test_stale_stop_does_not_cancel_new_run(self):
+        folder = self.root/".orkestra"
+        folder.mkdir(exist_ok=True)
+        (folder/"stop").write_text("deadbeef0123", "ascii")
+        self.script(astra=[{"sleep": .6, **write(result="ok")}])
+        self.call("new request", "--tur", "kod")
+        state = json.loads(self.sql("SELECT data FROM runs")[0][0])
+        self.assertNotEqual(state["id"], "deadbeef0123")
+        self.assertEqual(state["status"], "basarili")
+        self.assertFalse(state.get("stopped"))
+        self.assertEqual((self.root/"result").read_text(), "ok")
+
     def test_resume(self):
         self.script(astra=[write(a="one"), QUOTA, write(b="two")], neon=[QUOTA])
         self.supplied(plan(task(), task(2, deps=[1])), 3)
@@ -278,6 +349,25 @@ class Repo(unittest.TestCase):
         self.assertIn("+fixed", self.record("neon", 1)["prompt"])
         self.assertNotIn("+first", self.record("neon", 1)["prompt"])
         self.assertFalse((self.root/"stray").exists())
+
+    def test_review_skips_memory_written_by_ork(self):
+        self.script(astra=[write(a="first\n"*20)], neon=[{"text": {"ok": True, "issues": []}}])
+        self.call("go", "--tur", "kod")
+        prompt = self.record("neon", 0)["prompt"]
+        self.assertIn("+first", prompt)
+        self.assertIn("not part of the change: AGENTS.md, CLAUDE.md", prompt)
+        self.assertNotIn("diff --git a/AGENTS.md", prompt)
+        self.assertNotIn("diff --git a/TASKS.md", prompt)
+
+    def test_review_keeps_memory_files_edited_by_task(self):
+        (self.root/"TASKS.md").write_text("old\n")
+        self.script(astra=[write(**{"a": "first\n"*20, "AGENTS.md": "task text\n", "TASKS.md": "task row\n"})],
+                    neon=[{"text": {"ok": True, "issues": []}}])
+        self.call("go", "--tur", "kod")
+        prompt = self.record("neon", 0)["prompt"]
+        self.assertIn("+task text", prompt)
+        self.assertIn("+task row", prompt)
+        self.assertIn("not part of the change: CLAUDE.md", prompt)
 
     def test_fixed_findings_are_not_reported_as_remaining(self):
         issues = [{"severity": "high", "file": "a", "detail": "Eksik"},
@@ -417,6 +507,87 @@ class Repo(unittest.TestCase):
         files = self.git("ls-tree", "--name-only", f"refs/ork/{rid}/base").decode().splitlines()
         self.assertIn(".env.example", files)
         self.assertFalse(set(files).intersection(items))
+
+
+class Notifications(unittest.TestCase):
+    def setUp(self):
+        windows = Mock(wraps=os)
+        windows.name = "nt"
+        windows.environ = os.environ
+        for context in (patch.object(cli, "os", windows, create=True), patch.object(sys, "platform", "win32"),
+                        patch.object(sp, "CREATE_NO_WINDOW", 0x08000000, create=True),
+                        patch.object(sp, "DETACHED_PROCESS", 8, create=True),
+                        patch.object(sp, "CREATE_NEW_PROCESS_GROUP", 512, create=True)):
+            context.start()
+            self.addCleanup(context.stop)
+        self.project = "Proje-'$Özel"
+        self.run_data = dict(id="a123b456c789", request="İş '$() " + "ş" * 92 + "TRUNCATE_HERE",
+                             status="basarili")
+
+    @patch("subprocess.Popen")
+    def test_notify_maps_status_and_passes_values_only_in_environment(self, spawn):
+        self.assertIs(config.DEFAULTS["notify"], True)
+        for status, stopped, waiting, title in (
+                ("basarili", False, None, "Bitti"), ("basarisiz", False, None, "Başarısız"),
+                ("bekliyor", False, None, "Bekliyor"), ("bekliyor", False, "quota", "Kota bekliyor"),
+                ("bekliyor", False, "network", "İnternet bekliyor"), ("bekliyor", True, "network", "Durduruldu"),
+                ("cakisma", False, None, "Çakışma")):
+            with self.subTest(status=status, stopped=stopped, waiting=waiting):
+                spawn.reset_mock()
+                data = dict(self.run_data, status=status, stopped=stopped, waiting=waiting)
+                cli.notify({}, self.project, data)
+                spawn.assert_called_once()
+                argv = spawn.call_args.args[0]
+                self.assertEqual(Path(argv[0]).name.lower(), "powershell.exe")
+                self.assertFalse(spawn.call_args.kwargs.get("shell"))
+                script = " ".join(argv[1:])
+                if "-encodedcommand" in script.lower():
+                    script += " " + base64.b64decode(argv[-1]).decode("utf-16le")
+                options = spawn.call_args.kwargs
+                flags = options.get("creationflags", 0)
+                self.assertTrue(flags & (sp.CREATE_NO_WINDOW | sp.DETACHED_PROCESS)
+                                or "hidden" in script.lower() or options.get("startupinfo"))
+                self.assertIn("notifyicon", script.lower())
+                self.assertIn("sahne", script)
+                self.assertIn("--ac", script)
+                env = spawn.call_args.kwargs["env"]
+                for value in (title, data["id"], self.project, data["request"][:8]):
+                    self.assertNotIn(value, script)
+                used = [value for key, value in env.items() if f"$env:{key}".lower() in script.lower()]
+                self.assertIn(title, used)
+                self.assertIn(data["id"], used)
+                self.assertTrue(any(self.project in value and data["request"][:100] in value
+                                    and "TRUNCATE_HERE" not in value for value in used))
+
+    @patch("subprocess.Popen")
+    def test_notify_disabled(self, spawn):
+        cli.notify({"notify": False}, self.project, self.run_data)
+        spawn.assert_not_called()
+
+    def test_spawn_failure_preserves_new_and_resume_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, ORK_HOME=tmp), \
+             patch.object(cli, "Git") as git, patch.object(cli.Engine, "execute", autospec=True) as execute, \
+             patch("subprocess.Popen", side_effect=OSError("no powershell")) as spawn:
+            root = Path(tmp)/"project"
+            (root/".orkestra").mkdir(parents=True)
+            git.return_value.root = root
+            git.return_value.changes.return_value = []
+
+            def finish(job):
+                self.assertFalse((root/".orkestra/stop").exists())
+                job.save(status="basarili" if job.r["request"] == "new" else "basarisiz")
+                return job.r
+
+            execute.side_effect = finish
+            self.assertEqual(cli.main(["new"]), 0)
+            spawn.assert_called_once()
+            spawn.reset_mock()
+            store = Store(root)
+            store.save(store.get() | dict(status="bekliyor", request="resume"))
+            (store.path/"stop").write_text(store.get()["id"], "ascii")  # Arrived after the run ended.
+            self.assertEqual(cli.main(["devam"]), 1)
+            spawn.assert_called_once()
+            self.assertEqual(execute.call_count, 2)
 
 
 class Units(unittest.TestCase):

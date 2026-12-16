@@ -171,15 +171,20 @@ class Git:
     def remove(self, p):
         if p.parent != self.folder or link(p) or self.folder.resolve() != self.folder:
             raise ValueError("Geçersiz çalışma ağacı")
-        for i in range(5):
+        for i in range(8):
             try:
                 if p.exists():
                     detach(p)
                     detach_nested(p)
-                    self.git(self.root, "worktree", "remove", "--force", str(p))
+                    if i:
+                        # A failed "worktree remove" may already have unregistered the folder.
+                        shutil.rmtree(p)
+                        self.git(self.root, "worktree", "prune")
+                    else:
+                        self.git(self.root, "worktree", "remove", "--force", str(p))
                 return
             except (OSError, RuntimeError):
-                if i == 4:
+                if i == 7:
                     raise
                 time.sleep(.2 * (i+1))
 

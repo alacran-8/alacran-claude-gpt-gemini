@@ -8,8 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from datetime import date
 from functools import cached_property
 
-from . import checks, prompts, skills
-from .config import cancel
+from . import checks, config, prompts, skills
 from .providers import Providers
 
 
@@ -23,11 +22,15 @@ class Engine:
 
     def __init__(self, g, db, cfg, r):
         self.g, self.db, self.cfg, self.r = g, db, cfg, r
+        db.register_project(str(g.root.resolve()))
         self.rid = r["id"]
         g.bind(self.rid)
         self.api = Providers(db, cfg, self.rid)
         self.mutex = threading.Lock()
         self.stop = threading.Event()
+        self.stop_lock = threading.Lock()
+        self.stopped = False
+        self.finished = threading.Event()
         self.deadline = time.time() + cfg["wait_for_quota_minutes"] * 60
 
     @classmethod
@@ -56,6 +59,34 @@ class Engine:
         self.r["issues"].append(message)
         self.db.event(self.rid, message)
 
+    def check_stop(self):
+        with self.stop_lock:
+            if not self.stop.is_set():
+                path = self.g.root / ".orkestra" / "stop"
+                try:
+                    if path.read_text("utf-8").strip() == self.rid:
+                        self.stopped = True
+                        self.stop.set()
+                        config.cancel()
+                        path.unlink(missing_ok=True)
+                except (OSError, UnicodeError):
+                    pass
+        if self.stop.is_set():
+            raise Waiting
+
+    def watch_stop(self):
+        while not self.finished.wait(.15):
+            try:
+                self.check_stop()
+            except Waiting:
+                return
+
+    def call(self, *args, **kwargs):
+        self.check_stop()
+        result = self.api.call(*args, **kwargs)
+        self.check_stop()
+        return result
+
     def available(self, order):
         while not self.stop.is_set():
             cool = self.db.cooldowns()
@@ -71,11 +102,11 @@ class Engine:
         if provider in self.db.cooldowns():
             return None
         if provider == "claude":
-            res = self.api.call(provider, purpose, prompt, self.g.int)
+            res = self.call(provider, purpose, prompt, self.g.int)
         else:
             p = self.g.checkout(self.g.folder / "read", deps=False)
             try:
-                res = self.api.call(provider, purpose, prompt, p)
+                res = self.call(provider, purpose, prompt, p)
             finally:
                 self.g.remove(p)
         return res.text if res.ok else None
@@ -152,7 +183,7 @@ class Engine:
             if provider is None:
                 if advice is not None or "astra" not in choices:
                     break
-                res = None if "claude" in self.db.cooldowns() else self.api.call(
+                res = None if "claude" in self.db.cooldowns() else self.call(
                     "claude", "advice", "Advise on this failed task:\n"+prompt, g.int)
                 advice = res.text[:1000] if res and res.ok else ""
                 prompt += "\nAdvice: " + advice
@@ -168,7 +199,7 @@ class Engine:
                 text = self.db.cache(key) if read else None
                 if text is None:
                     with skills.deliver(p, self.selected([t])) as instructions:
-                        res = self.api.call(provider, "task", prompt + instructions, p, read)
+                        res = self.call(provider, "task", prompt + instructions, p, read, task=t["id"])
                     if not res.ok and res.reset_at:
                         continue
                     attempts[provider] += 1
@@ -210,6 +241,7 @@ class Engine:
         running = {}
         try:
             while todo or running:
+                self.check_stop()
                 for t in todo[:]:
                     if len(running) >= self.cfg["max_parallel"]:
                         break
@@ -226,7 +258,7 @@ class Engine:
                     done[t["id"]] = t
         except BaseException:
             self.stop.set()
-            cancel()
+            config.cancel()
             raise
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
@@ -252,7 +284,7 @@ class Engine:
         while True:
             provider = self.available(order)[0]
             with skills.deliver(g.int, selected) as instructions:
-                res = self.api.call(provider, "fix", prompt + instructions, g.int, False)
+                res = self.call(provider, "fix", prompt + instructions, g.int, False)
             if not res.reset_at:
                 break
             g.checkout(g.int, deps=False)
@@ -273,6 +305,7 @@ class Engine:
         g, r = self.g, self.r
         while True:
             tests, failure = checks.check(g, self.api)
+            self.check_stop()
             self.save(tests=tests)
             g.checkout(g.int, deps=False)
             if not failure:
@@ -292,16 +325,29 @@ class Engine:
             counts[sig] = count + 1
             self.save()
 
-    def review_diff(self, start):
+    def own_files(self):
+        """Memory files written only by ork, so the reviewer does not judge them as task output."""
         g = self.g
-        args = ("--no-renames", start, "HEAD", "--", ".", *[":(exclude)"+x for x in prompts.LOCKS])
+        commit = g.git(g.int, "log", "-1", "--format=%H", "--grep=^ork memory$", g.ref+"base..HEAD")
+        if not commit:
+            return []
+        def changed(a, b):
+            return set(g.git(g.int, "diff", "--no-renames", "--name-only", "-z", a, b).split("\0")) - {""}
+        return sorted(changed(commit+"^", commit) - changed(g.ref+"base", commit+"^") - changed(commit, "HEAD"))
+
+    def review_diff(self, start):
+        g, own = self.g, self.own_files()
+        args = ("--no-renames", start, "HEAD", "--", ".", *[":(exclude)"+x for x in prompts.LOCKS],
+                *[":(exclude,literal)"+x for x in own])
+        note = "Written by the orchestrator itself, always allowed, not part of the change: " + \
+            ", ".join(own) + "\n" if own else ""
         diff = g.git(g.int, "diff", "--no-ext-diff", *args)
         if len(diff) <= 60000:
-            return diff
+            return note + diff
         head = diff[:60000]
         names = g.git(g.int, "diff", "--name-only", "-z", *args).rstrip("\0").split("\0")
         first = head.count("\ndiff --git ")
-        return head + "\nDiff truncated. Read these remaining changed files in your worktree:\n" + \
+        return note + head + "\nDiff truncated. Read these remaining changed files in your worktree:\n" + \
             "\n".join(names[first:])
 
     def get_review(self, preferred, prompt):
@@ -395,21 +441,36 @@ class Engine:
 
     def execute(self):
         r = self.r
+        watcher = threading.Thread(target=self.watch_stop, daemon=True)
+        watcher.start()
         try:
+            if r.get("stopped"):
+                self.save(stopped=False)
+            self.check_stop()
             if not r.get("usage_checked"):
                 self.api.preflight()
                 self.save(usage_checked=True)
             self.g.checkout(self.g.int, deps=False)
             while r["phase"] != "done":
                 phase = r["phase"]
+                # Once application starts it must complete atomically.
+                if phase == "apply":
+                    self.finished.set()
+                    watcher.join()
+                self.check_stop()
                 print(self.labels[phase], file=sys.stderr, flush=True)
                 self.db.event(self.rid, phase)
                 self.save(phase=getattr(self, phase)())
         except (Waiting, KeyboardInterrupt):
-            self.save(status="bekliyor")
+            self.save(status="bekliyor", stopped=self.stopped, waiting=self.db.waiting())
         except Exception as e:
-            self.note(str(e))
-            self.save(status="basarisiz")
+            if self.stopped:
+                self.save(status="bekliyor", stopped=True)
+            else:
+                self.note(str(e))
+                self.save(status="basarisiz")
         finally:
+            self.finished.set()
+            watcher.join()
             self.g.cleanup()
         return r

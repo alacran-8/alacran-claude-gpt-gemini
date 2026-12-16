@@ -2,6 +2,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess as sp
 import sys
 import tempfile
@@ -10,12 +11,47 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.request import getproxies
 
 from .config import home, run
 
 BINS = {"astra": "codex", "neon": "agy", "claude": "claude"}
 QUOTA = r"usage limit|hit your limit|limit reached|quota|resource_exhausted|rate limit|\b429\b|credits"
 AUTH = r"authenticat|unauthori[sz]ed|not logged|log ?in|sign ?in|invalid.*token|\b40[13]\b"
+
+NETWORK = (r"dial tcp|i/o timeout|no such host|getaddrinfo|enotfound|econnre|etimedout|network is unreachable|"
+           r"connection (?:refused|reset)|error sending request|stream disconnected|discovery timed out")
+HOSTS = ("chatgpt.com", "daily-cloudcode-pa.googleapis.com", "api.anthropic.com")
+NETWORK_WAIT = 30
+NETWORK_RETRIES = 5
+NETWORK_LOST = 120  # the CLIs reconnect by themselves after shorter drops
+
+
+def online():
+    # Behind a proxy a direct connection proves nothing.
+    if getproxies():
+        return True
+    for host in HOSTS:
+        try:
+            socket.create_connection((host, 443), 4).close()
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def outage():
+    since = None
+
+    def lost():
+        nonlocal since
+        now = time.monotonic()
+        if online():
+            since = None
+            return False
+        since = now if since is None else since
+        return now - since >= NETWORK_LOST
+    return lost
 
 
 @dataclass
@@ -101,6 +137,7 @@ def arguments(provider, model, readonly, prompt):
 
 def parse(provider, out):
     message, error, tokens = "", "", {}
+    notices, completed = "", False
     if provider == "astra":
         for line in out.splitlines():
             if not line.strip():
@@ -111,8 +148,13 @@ def parse(provider, out):
                 message = item["text"]
             elif kind == "turn.completed":
                 tokens = e.get("usage") or {}
-            elif kind in ("error", "turn.failed"):
+                completed = True
+            elif kind == "turn.failed":
                 error += str(e.get("message") or e.get("error") or kind)
+            elif kind == "error":
+                notices += str(e.get("message") or kind) + " "
+        if not completed:
+            error += notices  # Codex reports recovered reconnects as errors too.
     else:
         e = json.loads(out)
         tokens = e.get("usage") or {}
@@ -135,6 +177,7 @@ class Providers:
         self.db, self.cfg, self.rid = db, cfg, rid
         self.logs = db.path / "runs" / rid
         self.logs.mkdir(parents=True, exist_ok=True)
+        self.dropped = 0
 
     def log(self, label, text):
         (self.logs / f"{label}-{uuid.uuid4().hex[:10]}.log").write_text(text, encoding="utf-8")
@@ -145,10 +188,32 @@ class Providers:
             self.db.cool("neon", max(low), "quota")
             self.db.event(self.rid, "neon: kota düşük")
 
-    def call(self, provider, purpose, prompt, cwd, readonly=True):
+    def probed(self, provider):
+        # A custom binary may use another host, so only the known ones are probed.
+        return not os.getenv("ORK_" + BINS[provider].upper() + "_BIN")
+
+    def call(self, provider, purpose, prompt, cwd, readonly=True, task=""):
         model = self.cfg["models"][provider]
         if provider == "neon":
             model += "-" + EFFORT
+        if self.probed(provider) and not online():
+            r = Result(error_kind="network", error="İnternet bağlantısı yok", reset_at=time.time() + NETWORK_WAIT)
+            self.db.cool(provider, r.reset_at, "network")
+            self.db.event(self.rid, f"{provider}: internet yok, bekleniyor")
+            return r
+        tid = self.db.trace_start(self.rid, task, provider, model, purpose, prompt)
+        try:
+            r = self._execute(provider, model, purpose, prompt, cwd, readonly)
+            call = self.db.insert("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)",
+                                  self.rid, provider, model, EFFORT, purpose, r.tokens_in,
+                                  r.tokens_cached, r.tokens_out, r.seconds, r.error_kind or "ok")
+        except BaseException as exc:
+            self.db.trace_end(tid, f"{type(exc).__name__}: {exc}"[:300])
+            raise
+        self.db.trace_end(tid, r.text if r.ok else r.error, call)
+        return r
+
+    def _execute(self, provider, model, purpose, prompt, cwd, readonly):
         start = time.monotonic()
         out = err = ""
         code = 0
@@ -166,7 +231,8 @@ class Providers:
                 prompt = "Read .ork-brief.md and do it"
             args = arguments(provider, model, readonly, prompt)
             code, out, err = run(exe + args, cwd, self.cfg["timeout"],
-                                 None if provider == "neon" else prompt)
+                                 None if provider == "neon" else prompt,
+                                 outage() if self.probed(provider) else None)
             r.text, failure, u = parse(provider, out)
             r.tokens_in = int(u.get("input_tokens", 0))
             r.tokens_cached = int(u.get("cached_input_tokens", u.get("cache_read_tokens",
@@ -181,6 +247,8 @@ class Providers:
             out, err = [(s.decode("utf-8", "replace") if isinstance(s, bytes) else s or "")
                         for s in [e.output, e.stderr]]
             r.error_kind, r.error = "timeout", "Zaman aşımı"
+        except ConnectionError:
+            r.error_kind, r.error = "network", "İnternet koptu, çağrı kesildi"
         except FileNotFoundError as e:
             r.error_kind, r.error = "missing", str(e)
         except (ValueError, TypeError, AttributeError, KeyError, OSError):
@@ -197,6 +265,7 @@ class Providers:
         if not r.ok:
             if not r.error_kind:
                 r.error_kind = ("quota" if re.search(QUOTA, r.error, re.I) else
+                                "network" if re.search(NETWORK, r.error, re.I) else
                                 "auth" if re.search(AUTH, r.error, re.I) else "other")
             if r.error_kind in ("quota", "auth", "missing"):
                 r.reset_at = reset(r.error)
@@ -205,9 +274,11 @@ class Providers:
                 if r.reset_at <= time.time():
                     r.reset_at = time.time() + 3600
                 self.db.cool(provider, r.reset_at, r.error_kind)
+            if r.error_kind == "network":
+                self.dropped += 1
+                if self.dropped <= NETWORK_RETRIES:  # after that the attempt counts as a normal failure
+                    r.reset_at = time.time() + NETWORK_WAIT
+                    self.db.cool(provider, r.reset_at, "network")
             r.error = r.error.strip()[:300]
             self.db.event(self.rid, f"{provider}: {r.error_kind}")
-        self.db.sql("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)", self.rid, provider,
-                    model, EFFORT, purpose, r.tokens_in, r.tokens_cached, r.tokens_out,
-                    r.seconds, r.error_kind or "ok")
         return r

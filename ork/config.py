@@ -8,7 +8,7 @@ import time
 from contextlib import contextmanager
 
 DEFAULTS = dict(max_parallel=3, timeout=1800, check_timeout=1800, checks=[],
-                wait_for_quota_minutes=330, review=True,
+                wait_for_quota_minutes=330, review=True, notify=True,
                 skills_exclude=("codex-devret gemini-devret test-devret lider yonet caveman* cavecrew* "
                                 "ponytail-help ponytail-gain find-skills using-agent-skills setup-claude "
                                 "import-memory consolidate-memory explain-usage morning built-in-browser "
@@ -42,6 +42,12 @@ def config(root):
     return cfg
 
 
+def launcher_env():
+    root = str(Path(__file__).resolve().parents[1])
+    paths = [root, *filter(None, os.getenv("PYTHONPATH", "").split(os.pathsep))]
+    return dict(os.environ, PYTHONSAFEPATH="1", PYTHONPATH=os.pathsep.join(paths))
+
+
 def environment():
     env = {k: v for k, v in os.environ.items()
            if not k.upper().endswith(("_API_KEY", "_AUTH_TOKEN"))
@@ -54,6 +60,9 @@ def environment():
     if paths:
         env["PYTHONPATH"] = os.pathsep.join(paths)
     return env | {"PYTHONIOENCODING": "utf-8"}
+
+
+PROBE = 15  # seconds between connection probes while a model call runs
 
 
 def kill(proc):
@@ -81,7 +90,8 @@ def cancel():
             kill(proc)
 
 
-def run(argv, cwd, timeout, prompt=None, **env):
+def run(argv, cwd, timeout, prompt=None, lost=None, **env):
+    end = time.monotonic() + timeout
     with sp.Popen(argv, cwd=cwd, env=environment() | env, **TEXT,
                   stdin=sp.PIPE if prompt is not None else sp.DEVNULL,
                   stdout=sp.PIPE, stderr=sp.PIPE, start_new_session=os.name != "nt",
@@ -95,8 +105,17 @@ def run(argv, cwd, timeout, prompt=None, **env):
         with _mutex:
             _children.add(p)
         try:
-            out, err = p.communicate(prompt, timeout=timeout)
-            return p.returncode, out, err
+            while True:
+                left = end - time.monotonic()
+                try:
+                    out, err = p.communicate(prompt, timeout=min(left, PROBE) if lost else left)
+                    return p.returncode, out, err
+                except sp.TimeoutExpired:
+                    if not lost or time.monotonic() >= end:
+                        raise
+                    if lost():
+                        raise ConnectionError("connection lost")
+                    prompt = None  # already handed over by the first communicate()
         except BaseException:
             kill(p)
             p.communicate()
