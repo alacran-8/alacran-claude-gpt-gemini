@@ -10,63 +10,63 @@
 <body>
 <header>
   <h1><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path d="M4 21V15M10 28V8M16 34V2M22 26V10M28 22V14" stroke="currentColor" stroke-width="3"/></svg>Orkestra</h1>
-  <select id="runs" aria-label="Çalışma seç" disabled><option>Çalışmalar yükleniyor…</option></select>
+  <select id="runs" data-aria="selectRun" aria-label="Çalışma seç" disabled><option data-i18n="loadingRuns">Çalışmalar yükleniyor…</option></select>
   <div class="actions">
-    <button id="stop" hidden>Durdur</button>
-    <button id="resume" hidden>Devam</button>
-    <button id="undo" aria-haspopup="dialog" hidden>Geri al</button>
-    <button id="newJob" class="primary" aria-haspopup="dialog">Yeni iş</button>
+    <button id="stop" hidden data-i18n="stop">Durdur</button>
+    <button id="resume" hidden data-i18n="resume">Devam</button>
+    <button id="undo" aria-haspopup="dialog" hidden data-i18n="undo">Geri al</button>
+    <button id="newJob" class="primary" aria-haspopup="dialog" data-i18n="newJob">Yeni iş</button>
   </div>
-  <nav aria-label="Görünüm">
-    <button id="showStage" aria-pressed="true" aria-keyshortcuts="1">Sahne <kbd>1</kbd></button>
-    <button id="showFlow" aria-pressed="false" aria-keyshortcuts="2">Şema <kbd>2</kbd></button>
-    <button id="showStats" aria-pressed="false" aria-keyshortcuts="3">Kazanç <kbd>3</kbd></button>
+  <nav data-aria="view" aria-label="Görünüm">
+    <button id="showStage" aria-pressed="true" aria-keyshortcuts="1"><span data-i18n="stage">Sahne</span> <kbd>1</kbd></button>
+    <button id="showFlow" aria-pressed="false" aria-keyshortcuts="2"><span data-i18n="flow">Şema</span> <kbd>2</kbd></button>
+    <button id="showStats" aria-pressed="false" aria-keyshortcuts="3"><span data-i18n="stats">Kazanç</span> <kbd>3</kbd></button>
   </nav>
   <div class="clock"><time id="elapsed">00:00</time><span id="phase"></span></div>
 </header>
 <dialog id="jobDialog" aria-labelledby="jobTitle">
   <form id="jobForm">
-    <h2 id="jobTitle">Yeni iş</h2>
-    <label for="project">Kayıtlı proje</label>
+    <h2 id="jobTitle" data-i18n="newJob">Yeni iş</h2>
+    <label for="project" data-i18n="project">Kayıtlı proje</label>
     <select id="project" name="project" required></select>
-    <label for="request">İstek</label>
+    <label for="request" data-i18n="request">İstek</label>
     <textarea id="request" name="request" rows="5" required autocomplete="off"></textarea>
     <div id="jobError" role="alert"></div>
-    <div class="actions"><button type="button" id="cancelJob">Vazgeç</button>
-      <button type="submit" class="primary" id="start">Başlat</button></div>
+    <div class="actions"><button type="button" id="cancelJob" data-i18n="cancel">Vazgeç</button>
+      <button type="submit" class="primary" id="start" data-i18n="start">Başlat</button></div>
   </form>
 </dialog>
 <dialog id="undoDialog" aria-labelledby="undoTitle" aria-describedby="undoText">
-  <h2 id="undoTitle">Değişiklikler geri alınsın mı?</h2>
+  <h2 id="undoTitle" data-i18n="undoTitle">Değişiklikler geri alınsın mı?</h2>
   <p id="undoText"></p>
-  <div class="actions"><button id="cancelUndo" autofocus>Vazgeç</button><button id="confirmUndo">Geri al</button></div>
+  <div class="actions"><button id="cancelUndo" autofocus data-i18n="cancel">Vazgeç</button><button id="confirmUndo" data-i18n="undo">Geri al</button></div>
 </dialog>
 <div id="actionFeedback" role="status"></div>
-<div id="offline" role="alert" hidden>Bağlantı kesildi. Yeniden bağlanılıyor…</div>
+<div id="offline" role="alert" hidden data-i18n="offline">Bağlantı kesildi. Yeniden bağlanılıyor…</div>
 <section id="stats" aria-labelledby="statsTitle" tabindex="0" hidden>
-  <h2 id="statsTitle">Kazanç</h2>
+  <h2 id="statsTitle" data-i18n="stats">Kazanç</h2>
   <p id="statsStatus" role="status"></p>
   <div id="statsData" hidden>
-    <h3>Tüm kayıtlı projeler</h3>
+    <h3 data-i18n="allProjects">Tüm kayıtlı projeler</h3>
     <dl id="totals"></dl>
     <table>
-      <caption>Model kullanımı</caption>
-      <thead><tr><th scope="col">Model</th><th scope="col">Çağrı</th><th scope="col">Süre</th>
-        <th scope="col">Başarı</th><th scope="col">Girdi tokenı</th>
-        <th scope="col">Önbellek tokenı</th><th scope="col">Çıktı tokenı</th></tr></thead>
+      <caption data-i18n="usage">Model kullanımı</caption>
+      <thead><tr><th scope="col" data-i18n="model">Model</th><th scope="col" data-i18n="calls">Çağrı</th><th scope="col" data-i18n="duration">Süre</th>
+        <th scope="col" data-i18n="successRate">Başarı</th><th scope="col" data-i18n="input">Girdi tokenı</th>
+        <th scope="col" data-i18n="cached">Önbellek tokenı</th><th scope="col" data-i18n="output">Çıktı tokenı</th></tr></thead>
       <tbody id="models"></tbody>
     </table>
-    <h3 id="estimateTitle">Claude tasarrufu (tahmin)</h3>
+    <h3 id="estimateTitle" data-i18n="estimateTitle">Claude tasarrufu (tahmin)</h3>
     <p id="estimate"></p>
   </div>
 </section>
 <div id="viewer">
-<div id="legacy" role="status" hidden>Zamanlar yaklaşık, bu çalışmada gönderilen metin kaydedilmemiş</div>
-<p id="message" role="status">Çalışmalar yükleniyor…</p>
+<div id="legacy" role="status" hidden data-i18n="legacy">Zamanlar yaklaşık, bu çalışmada gönderilen metin kaydedilmemiş</div>
+<p id="message" role="status" data-i18n="loadingRuns">Çalışmalar yükleniyor…</p>
 <main hidden>
  <div id="hall">
- <section id="stage" aria-label="Sahne">
- <svg viewBox="0 0 1120 480" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Orkestra sahnesi">
+ <section id="stage" data-aria="stage" aria-label="Sahne">
+ <svg viewBox="0 0 1120 480" preserveAspectRatio="xMidYMid meet" role="group" data-aria="orchestra" aria-label="Orkestra sahnesi">
   <defs>
    <linearGradient id="velvet"><stop stop-color="#260f19"/><stop offset=".29" stop-color="#652235"/><stop offset=".54" stop-color="#511928"/><stop offset=".9" stop-color="#250f18"/></linearGradient>
    <pattern id="folds" width="74" height="400" patternUnits="userSpaceOnUse"><rect width="74" height="400" fill="url(#velvet)"/></pattern>
@@ -146,22 +146,22 @@
   <g id="papers" pointer-events="none"></g><g id="plaques"></g>
  </svg>
  </section>
- <section id="flow" aria-label="Şema" tabindex="0" hidden><svg id="graph" role="group" aria-label="Çalışma akışı"></svg></section>
- <section id="score" aria-label="Partisyon">
-  <div class="transport"><h2>Partisyon</h2>
-   <button id="play">Oynat</button>
-   <select id="speed" aria-label="Oynatma hızı"><option value="1">1x</option><option value="10">10x</option><option value="60">60x</option></select>
-   <input type="range" min="0" step="any" id="seek" aria-label="Oynatma konumu">
-   <time id="end"></time><button id="live">Canlıya dön</button>
+ <section id="flow" data-aria="flow" aria-label="Şema" tabindex="0" hidden><svg id="graph" role="group" data-aria="workflow" aria-label="Çalışma akışı"></svg></section>
+ <section id="score" data-aria="score" aria-label="Partisyon">
+  <div class="transport"><h2 data-i18n="score">Partisyon</h2>
+   <button id="play" data-i18n="play">Oynat</button>
+   <select id="speed" data-aria="speed" aria-label="Oynatma hızı"><option value="1">1x</option><option value="10">10x</option><option value="60">60x</option></select>
+   <input type="range" min="0" step="any" id="seek" data-aria="seek" aria-label="Oynatma konumu">
+   <time id="end"></time><button id="live" data-i18n="live">Canlıya dön</button>
   </div>
-  <div id="music" tabindex="0" aria-label="Çağrı notaları"><svg id="staff" role="group" aria-label="Zaman çizelgesi"></svg></div>
+  <div id="music" tabindex="0" data-aria="notes" aria-label="Çağrı notaları"><svg id="staff" role="group" data-aria="timeline" aria-label="Zaman çizelgesi"></svg></div>
  </section>
  </div>
- <aside hidden aria-label="Ayrıntı paneli">
-  <div class="row"><h2>Ayrıntı paneli</h2><button id="close" aria-label="Ayrıntı panelini kapat">×</button></div>
+ <aside hidden data-aria="details" aria-label="Ayrıntı paneli">
+  <div class="row"><h2 data-i18n="details">Ayrıntı paneli</h2><button id="close" data-aria="close" aria-label="Ayrıntı panelini kapat">×</button></div>
   <h3 id="subject"></h3><dl id="meta"></dl>
-  <div class="row"><button id="sent" aria-pressed="true">Gönderilen</button><button id="reply" aria-pressed="false">Cevap</button><button id="copy">Kopyala</button></div>
-  <pre id="content" tabindex="0" aria-label="Mesaj metni"></pre><span id="feedback" role="status"></span>
+  <div class="row"><button id="sent" aria-pressed="true" data-i18n="sent">Gönderilen</button><button id="reply" aria-pressed="false" data-i18n="reply">Cevap</button><button id="copy" data-i18n="copy">Kopyala</button></div>
+  <pre id="content" tabindex="0" data-aria="message" aria-label="Mesaj metni"></pre><span id="feedback" role="status"></span>
  </aside>
 </main>
 </div>

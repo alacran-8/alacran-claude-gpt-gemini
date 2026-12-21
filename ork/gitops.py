@@ -7,6 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from .lang import t
 from .config import environment, home, TEXT
 
 IGNORE = """.env
@@ -75,7 +76,7 @@ def junctions(root, path):
         if src.is_dir() and not os.path.lexists(dst):
             if os.name == "nt":
                 if re.search(r'[%!&|<>^"\r\n]', str(src) + str(dst)):
-                    raise ValueError("Bağlantı yolu güvenli değil")
+                    raise ValueError(t("Bağlantı yolu güvenli değil", "Unsafe link path"))
                 sp.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(dst), str(src)],
                        check=True, capture_output=True, **TEXT)
             else:
@@ -103,22 +104,23 @@ class Git:
         self.root = p = Path(root or cwd).resolve()
         temp = Path(tempfile.gettempdir()).resolve()
         if p in (temp, *temp.parents, Path.home().resolve(), home()) or p == p.parent or home() in p.parents:
-            raise ValueError("Bu dizinde çalışılamaz")
+            raise ValueError(t("Bu dizinde çalışılamaz", "Cannot work in this directory"))
         if p in home().parents and not home().is_relative_to(p / ".orkestra"):
-            raise ValueError("ORK_HOME proje dışında olmalı")
+            raise ValueError(t("ORK_HOME proje dışında olmalı", "ORK_HOME must be outside the project"))
         if not root:
             if p.name in ("Desktop", "Documents", "Downloads", "Masaüstü", "Belgeler") and \
                     Path.home().resolve() in p.parents:
-                raise ValueError("Önce proje için ayrı bir klasör açın")
+                raise ValueError(t("Önce proje için ayrı bir klasör açın",
+                                   "Create a separate folder for the project first"))
             if not init or any(os.path.lexists(d / ".git") for d in [p, *p.parents]) or \
                     self.git(p, "rev-parse", "--is-bare-repository", optional=True):
-                raise ValueError("Git deposu açılamadı")
+                raise ValueError(t("Git deposu açılamadı", "Could not open the Git repository"))
             self.git(p, "init")
             if not os.path.lexists(p / ".gitignore"):
                 (p / ".gitignore").write_text("node_modules\ndist\nbuild\n.venv\n__pycache__\n.env\n")
         state = p / ".orkestra"
         if any(link(state / n) for n in ("", "runs", "state.db", "lock", ".gitignore")):
-            raise ValueError("Güvenli olmayan durum dizini")
+            raise ValueError(t("Güvenli olmayan durum dizini", "Unsafe state directory"))
         state.mkdir(exist_ok=True)
         if not os.path.lexists(state / ".gitignore"):
             (state / ".gitignore").write_text("*\n")
@@ -129,16 +131,16 @@ class Git:
         if proc.returncode:
             if optional:
                 return ""
-            raise RuntimeError("Git hatası: " + proc.stderr.decode("utf8", "replace")[-500:])
+            raise RuntimeError(t("Git hatası: ", "Git error: ") + proc.stderr.decode("utf8", "replace")[-500:])
         return proc.stdout.decode("utf8", "strict" if "-z" in args else "replace").rstrip("\n")
 
     def bind(self, rid):
         if not re.fullmatch(r"[\w-]+", rid):
-            raise ValueError("Geçersiz çalışma kimliği")
+            raise ValueError(t("Geçersiz çalışma kimliği", "Invalid run ID"))
         self.ref = "refs/ork/" + rid + "/"
         self.folder = home() / "wt" / rid
         if self.folder.resolve() != self.folder:
-            raise ValueError("Güvenli olmayan çalışma dizini")
+            raise ValueError(t("Güvenli olmayan çalışma dizini", "Unsafe working directory"))
         self.int = self.folder / "int"
 
     def stage(self, p, **env):
@@ -170,7 +172,7 @@ class Git:
 
     def remove(self, p):
         if p.parent != self.folder or link(p) or self.folder.resolve() != self.folder:
-            raise ValueError("Geçersiz çalışma ağacı")
+            raise ValueError(t("Geçersiz çalışma ağacı", "Invalid worktree"))
         for i in range(8):
             try:
                 if p.exists():
@@ -308,7 +310,8 @@ class Git:
                         target.unlink()
                 if backup.exists():
                     if os.path.lexists(target):
-                        raise RuntimeError(f"Özgün dosyalar korundu: {stage}") from error
+                        raise RuntimeError(t(f"Özgün dosyalar korundu: {stage}",
+                                             f"Original files preserved at {stage}")) from error
                     self.install(backup, target)
             shutil.rmtree(stage)
             if isinstance(error, FileExistsError):

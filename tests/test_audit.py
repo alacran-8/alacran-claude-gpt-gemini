@@ -32,7 +32,7 @@ class Local(unittest.TestCase):
         self.scenario = self.base/"scenario.json"
         (self.root/".orkestra").mkdir(parents=True)
         self.home.mkdir()
-        env = patch.dict(os.environ, ORK_HOME=str(self.home), ORK_CLAUDE_HOME=str(self.src),
+        env = patch.dict(os.environ, ORK_LANG="tr", ORK_HOME=str(self.home), ORK_CLAUDE_HOME=str(self.src),
                          ORK_CODEX_BIN=FAKE, ORK_AGY_BIN=FAKE, ORK_CLAUDE_BIN=FAKE,
                          FAKE_SCENARIO=str(self.scenario))
         env.start()

@@ -18,7 +18,7 @@ Thanks for helping. Translations, bug reports and test results from other system
 
 You may use AI tools, but read the whole text yourself before you send it. You should be fluent in the language.
 
-The messages `ork` prints are in Turkish for now. Translating them is not part of a README translation.
+`ork` supports English and Turkish output (`ORK_LANG=en` or `ORK_LANG=tr`). Adding other CLI languages is not part of a README translation.
 
 ## Changing code
 

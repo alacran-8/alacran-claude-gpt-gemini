@@ -190,6 +190,7 @@ ork geri-al <kimlik>
 - `skill` model çağırmadan adayları ve puanlarını gösterir. ork, `~/.claude` altındaki kişisel becerileri, etkin eklentileri ve eşitlenen becerileri okur. Kaynak dizini `ORK_CLAUDE_HOME` ile, dışlama kalıplarını `skills_exclude` listesiyle değiştirebilirsin. `--skill` tekrarlanabilir. `--skillsiz` aktarımı kapatır. Seçilen beceriler yalnızca görev ve düzeltme sırasında geçici çalışma ağacına kopyalanır.
 - Çıkış kodları 0 başarı, 1 hata, 3 bekleme, 4 çakışma anlamına gelir. Kota açılınca `devam` ile sürdür. Çakışmada önce yerel düzenlemelerini yedekle. Dosyaları başlangıç veya sonuç sürümüne getirdikten sonra `uygula` komutunu yinele.
 - Sonuç Git indeksine eklenmez. Geri alma, sonradan düzenlenmiş dosyaları korur. Başlangıç ve sonuç sürümleri `refs/ork/<kimlik>/base` ve `refs/ork/<kimlik>/result` altında tutulur.
+- Tüm komut ve seçeneklerin İngilizce takma adları da çalışır (`status`, `resume`, `report`, `apply`, `undo`, `check`, `viewer`, `--live`, `--type`, `--no-review`, `--no-skills`, `--open`, `--shortcut`, kurucuda `--no-tools`, `--no-path`, `--uninstall`); çıktı dilini seçmek için `ORK_LANG=tr` veya `ORK_LANG=en` kullanılabilir.
 
 ## Ayarlar ve güvenlik
 

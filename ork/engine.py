@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from datetime import date
 from functools import cached_property
 
-from . import checks, config, prompts, skills
+from . import checks, config, lang, prompts, skills
 from .providers import Providers
 
 
@@ -17,8 +17,13 @@ class Waiting(Exception):
 
 
 class Engine:
-    labels = dict(plan="Planlama", tasks="Görevler", check="Kontrol",
-                  review="İnceleme", apply="Uygulama", done="Bitti")
+    labels = dict(plan=("Planlama", "Planning"), tasks=("Görevler", "Tasks"),
+                  check=("Kontrol", "Check"), review=("İnceleme", "Review"),
+                  apply=("Uygulama", "Apply"), done=("Bitti", "Done"))
+
+    @classmethod
+    def label(cls, phase):
+        return lang.t(*cls.labels[phase])
 
     def __init__(self, g, db, cfg, r):
         self.g, self.db, self.cfg, self.r = g, db, cfg, r
@@ -118,6 +123,8 @@ class Engine:
                                for s, _, _ in list(skills.ranked(self.catalog, request))[:40])
         candidates += "\nAll names: " + " ".join(s.name for s in self.catalog.values())
         prompt = prompts.planner(request, prompts.repo_map(self.g, self.db), candidates)
+        titles = "Turkish summary and titles."
+        prompt = prompt.replace(titles, lang.t(titles, "English summary and titles."), 1)
         attempted = set()
         error = ""
         while True:
@@ -132,11 +139,11 @@ class Engine:
                         return prompts.validate(prompts.model_json(text))
                     except (ValueError, KeyError, TypeError) as e:
                         error = "\nCorrect invalid plan: " + str(e)[:200]
-                        self.db.event(self.rid, "Geçersiz plan: " + str(e)[:200])
+                        self.db.event(self.rid, lang.t("Geçersiz plan: ", "Invalid plan: ") + str(e)[:200])
                 if provider not in self.db.cooldowns():
                     attempted.add(provider)
             if attempted:
-                raise ValueError("Geçerli plan alınamadı")
+                raise ValueError(lang.t("Geçerli plan alınamadı", "Could not obtain a valid plan"))
 
     def plan(self):
         r, g = self.r, self.g
@@ -153,7 +160,8 @@ class Engine:
         for t in plan["tasks"]:
             self.db.task(self.rid, {**t, "status": "bekliyor"})
         if plan.get("needs_architect") and "decision" not in r:
-            prompt = ("Decide in <=200 Turkish words.\n" + r["request"] + "\n" + plan.get("question", "")
+            prompt = (lang.t("Decide in <=200 Turkish words.\n", "Decide in <=200 English words.\n")
+                      + r["request"] + "\n" + plan.get("question", "")
                       + "\n" + "\n".join(t["title"] for t in plan["tasks"])[:2000])
             text = self.readonly("claude", "architecture", prompt) or \
                 self.readonly("astra", "architecture", prompt)
@@ -212,7 +220,7 @@ class Engine:
                     lines = 0
                 else:
                     if not g.commit(p, "ork task " + t["id"]):
-                        self.db.event(self.rid, "Değişiklik yok: " + t["id"])
+                        self.db.event(self.rid, lang.t("Değişiklik yok: ", "No changes: ") + t["id"])
                         continue
                     lines = self.lines("HEAD^", "HEAD", p)
                 with self.mutex:
@@ -231,7 +239,7 @@ class Engine:
             raise Waiting
         t.update(status="basarisiz")
         self.db.task(self.rid, t)
-        raise RuntimeError("Görev başarısız: " + t["title"])
+        raise RuntimeError(lang.t("Görev başarısız: ", "Task failed: ") + t["title"])
 
     def tasks(self):
         tasks = self.db.tasks(self.rid)
@@ -251,7 +259,7 @@ class Engine:
                         running[pool.submit(self.worker, t, deps)] = t
                         todo.remove(t)
                 if not running:
-                    raise RuntimeError("Görev bağımlılıkları çözülemedi")
+                    raise RuntimeError(lang.t("Görev bağımlılıkları çözülemedi", "Could not resolve task dependencies"))
                 for future in wait(running, return_when=FIRST_COMPLETED).done:
                     t = running.pop(future)
                     future.result()
@@ -274,7 +282,7 @@ class Engine:
     def fix(self, provider, detail):
         g, r = self.g, self.r
         if r["fixes"] >= 8:
-            raise RuntimeError("Düzeltme sınırına ulaşıldı")
+            raise RuntimeError(lang.t("Düzeltme sınırına ulaşıldı", "Fix limit reached"))
         stats = g.git(g.int, "diff", "--stat", g.ref+"base", "HEAD")[-2500:]
         contract = (r.get("plan") or {}).get("contract", "")
         contract = "Contract: " + contract + "\n" if contract else ""
@@ -311,12 +319,12 @@ class Engine:
             if not failure:
                 return "review"
             if r["research"] or r["fixes"] >= 8:
-                raise RuntimeError("Kontroller başarısız")
+                raise RuntimeError(lang.t("Kontroller başarısız", "Checks failed"))
             sig = checks.signature(failure)
             counts = r.setdefault("failures", {})
             count = counts.get(sig, 0)
             if count >= 5:
-                raise RuntimeError("Aynı hata giderilemedi")
+                raise RuntimeError(lang.t("Aynı hata giderilemedi", "Could not fix the recurring error"))
             provider = ("astra", "astra", "neon", "neon", "astra")[count]
             if count == 4:
                 diagnosis = self.readonly("claude", "diagnosis", "Diagnose:\n" + failure)
@@ -356,7 +364,7 @@ class Engine:
         while True:
             choices = [k for k in self.available(order) if k not in failed]
             if not choices:
-                raise RuntimeError("inceleme yapılamadı")
+                raise RuntimeError(lang.t("inceleme yapılamadı", "Review could not be completed"))
             provider = choices[0]
             for attempt in range(1 if failed else 2):
                 raw = self.readonly(provider, "review", prompt + ("\nCorrect invalid JSON." if attempt else ""))
@@ -397,9 +405,10 @@ class Engine:
             prompt = ("Read only. Only real defects against request, including wrong or weakened tests. "
                       "Security, data loss and wrong results always count. Inputs no realistic user reaches are low. "
                       "Strict JSON {ok:boolean,issues:[{severity:high|medium|low,file,detail}]}. "
-                      "Turkish details.\n" + r["request"] + "\n" + r.get("review_issues", "") + "\n" + diff)
+                      + lang.t("Turkish details.\n", "English details.\n")
+                      + r["request"] + "\n" + r.get("review_issues", "") + "\n" + diff)
             provider, issues = self.get_review(preferred, prompt)
-            note = "Bağımsız inceleme yapılamadı, aynı model inceledi"
+            note = lang.REVIEW_WARNING
             if totals[provider] > sum(totals.values()) / 2 and note not in r["issues"]:
                 self.note(note)
             # Only findings that nobody will fix remain open.
@@ -422,11 +431,12 @@ class Engine:
                         return "apply"
                     details += "\n" + decision["instructions"]
                 except (TypeError, KeyError, ValueError):
-                    raise RuntimeError("Yüksek risk için karar alınamadı") from None
+                    raise RuntimeError(lang.t("Yüksek risk için karar alınamadı",
+                                              "Could not obtain a decision for a high-risk issue")) from None
             self.save(pending_fix=[provider, details])
         before = g.git(g.int, "rev-parse", "HEAD")
         if not self.fix("astra", details):
-            raise RuntimeError("İnceleme düzeltmesi başarısız")
+            raise RuntimeError(lang.t("İnceleme düzeltmesi başarısız", "Review fix failed"))
         self.save(review_step=step+1, review_base=before, review_issues=details, reviewer=provider,
                   pending_fix=None)
         return "check"
@@ -458,7 +468,7 @@ class Engine:
                     self.finished.set()
                     watcher.join()
                 self.check_stop()
-                print(self.labels[phase], file=sys.stderr, flush=True)
+                print(self.label(phase), file=sys.stderr, flush=True)
                 self.db.event(self.rid, phase)
                 self.save(phase=getattr(self, phase)())
         except (Waiting, KeyboardInterrupt):

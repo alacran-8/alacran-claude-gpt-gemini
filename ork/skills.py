@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from .lang import t
 from .config import home
 from .gitops import link
 
@@ -187,7 +188,7 @@ def select(catalog, text, forced, chosen=None):
     required = {n.casefold() for n in forced}
     for key in required:
         if key not in catalog:
-            raise ValueError("Beceri bulunamadı: " + key)
+            raise ValueError(t("Beceri bulunamadı: ", "Skill not found: ") + key)
     selected = [s.name for s, _, explicit in matches
                 if chosen is None or explicit or s.name.casefold() in names | required]
     # The planner sees every name, so its choice may lie outside the keyword matches.
@@ -198,7 +199,7 @@ def select(catalog, text, forced, chosen=None):
 def copy_skill(skill, dst):
     src = skill.path.parent
     if not safe(skill.path):
-        raise ValueError("Güvenli olmayan beceri yolu")
+        raise ValueError(t("Güvenli olmayan beceri yolu", "Unsafe skill path"))
     dst.mkdir(parents=True)
     shutil.copyfile(skill.path, dst/"SKILL.md")
     total = (dst/"SKILL.md").stat().st_size

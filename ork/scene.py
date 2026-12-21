@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .lang import issue_text, lang, t
 from . import config
 from .gitops import link
 
@@ -32,7 +33,7 @@ CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src '
        "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
 UNAVAILABLE = (sqlite3.Error, OSError, ValueError, TypeError, OverflowError)
 CONTROLS = {"/api/start", "/api/stop", "/api/resume", "/api/undo"}
-ESTIMATE = dict(label="tahmin", range_pct="70-90", chat_tokens="600.000-1.200.000",
+ESTIMATE = dict(range_pct="70-90", chat_tokens="600.000-1.200.000",
                 ork_tokens="120.000-160.000", chat_turns="15-30", ork_turns="3-4")
 
 
@@ -157,11 +158,13 @@ def detail(db, run, data, now):
                               kind=task.get("kind", ""), deps=task.get("deps", []),
                               provider=task.get("provider", ""), lines=task.get("lines", 0)))
     events = db.execute("SELECT at,message FROM events WHERE run=? ORDER BY at,rowid", (rid,))
-    return dict(run, server_time=now, summary=data.get("summary", ""), tests=data.get("tests", ""),
+    return dict(run, lang=lang(), server_time=now, summary=data.get("summary", ""), tests=data.get("tests", ""),
                 applied=bool(data.get("applied")), undone=bool(data.get("undone")),
                 stopped=bool(data.get("stopped")), waiting=data.get("waiting"),
-                issues=data.get("issues", []) + data.get("conflicts", []), cooldowns=cooldowns(now),
-                tasks=tasks, events=list(map(dict, events)), calls=list(timeline(db, run, now)))
+                issues=[issue_text(x) for x in data.get("issues", [])] + data.get("conflicts", []),
+                cooldowns=cooldowns(now),
+                tasks=tasks, events=[dict(row, message=issue_text(row["message"])) for row in events],
+                calls=list(timeline(db, run, now)))
 
 
 def stats(roots, now):
@@ -197,7 +200,8 @@ def stats(roots, now):
     runs["success_rate"] = runs["basarili"] / runs["total"] if runs["total"] else 0
     for model in models.values():
         model["success_rate"] = model["ok_calls"] / model["calls"] if model["calls"] else 0
-    return dict(server_time=now, runs=runs, models=models, estimate=ESTIMATE)
+    return dict(lang=lang(), server_time=now, runs=runs, models=models,
+                estimate=dict(ESTIMATE, label=t("tahmin", "estimate")))
 
 
 def api(cwd, path, query):
@@ -211,7 +215,7 @@ def api(cwd, path, query):
             with suppress(*UNAVAILABLE), readonly(root / ".orkestra" / "state.db") as db:
                 runs.extend(run for run, _ in summaries(db, pid, root, None, now))
         runs.sort(key=lambda r: r["started"] or 0., reverse=True)
-        return dict(server_time=now, runs=runs[:50],
+        return dict(lang=lang(), server_time=now, runs=runs[:50],
                     projects=[dict(id=pid, name=root.name) for pid, root in roots.items()])
 
     pid, rid = query.get("project"), query.get("run")
@@ -248,7 +252,7 @@ def launch(root, args, request=None):
                             creationflags=flags, start_new_session=os.name != "nt")
     if undo:
         if proc.wait():
-            raise ValueError("Geri alma tamamlanamadı")
+            raise ValueError(t("Geri alma tamamlanamadı", "Could not complete undo"))
         return dict(ok=True, run=args[1])
     # The CLI acknowledges only after locking, validating and saving the run.
     threading.Thread(target=proc.wait, daemon=True).start()
@@ -258,7 +262,7 @@ def launch(root, args, request=None):
                 proc.stdin.write(request.encode("utf-8"))
         rid = proc.stdout.readline(32).strip().decode("ascii")
     if not re.fullmatch("[0-9a-f]{12}", rid):
-        raise ValueError("Çalışma başlatılamadı")
+        raise ValueError(t("Çalışma başlatılamadı", "Could not start run"))
     return dict(ok=True, run=rid)
 
 
@@ -266,26 +270,26 @@ def control(cwd, path, data):
     pid = data.get("project")
     root = dict(projects(cwd)).get(pid) if isinstance(pid, str) else None
     if root is None:
-        raise ValueError("Proje bulunamadı")
+        raise ValueError(t("Proje bulunamadı", "Project not found"))
     folder = root / ".orkestra"
     if link(folder) or link(folder / "state.db"):
-        raise ValueError("Geçersiz proje dizini")
+        raise ValueError(t("Geçersiz proje dizini", "Invalid project directory"))
     if path != "/api/stop" and active(folder):
-        raise ValueError("Bu projede bir çalışma sürüyor")
+        raise ValueError(t("Bu projede bir çalışma sürüyor", "A run is already in progress in this project"))
     if path == "/api/start":
         request = data.get("request")
         if not isinstance(request, str) or not request.strip() or "\0" in request:
-            raise ValueError("Geçersiz istek")
+            raise ValueError(t("Geçersiz istek", "Invalid request"))
         return launch(root, ["--stdin"], request)
     rid = data.get("run")
     if not isinstance(rid, str) or not re.fullmatch("[0-9a-f]{12}", rid):
-        raise ValueError("Geçersiz çalışma kimliği")
+        raise ValueError(t("Geçersiz çalışma kimliği", "Invalid run ID"))
     with readonly(folder / "state.db") as db:
         if not db.execute("SELECT 1 FROM runs WHERE id=?", (rid,)).fetchone():
-            raise ValueError("Çalışma bulunamadı")
+            raise ValueError(t("Çalışma bulunamadı", "Run not found"))
         if path == "/api/stop":
             if live_id(db, root) != rid:
-                raise ValueError("Çalışma etkin değil")
+                raise ValueError(t("Çalışma etkin değil", "Run is not active"))
             with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
                 tmp.write(rid.encode("ascii"))
             try:
@@ -313,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         expected = "POST" if self.path.partition("?")[0] in CONTROLS else "GET"
         if self.command != expected:
-            self.reply(405, error="Yöntem desteklenmiyor")
+            self.reply(405, error=t("Yöntem desteklenmiyor", "Method not supported"))
             return False
         return True
 
@@ -341,28 +345,28 @@ class Handler(BaseHTTPRequestHandler):
         if (self.headers.get_all("Host") != [host] or self.headers.get_all("Origin") != ["http://" + host]
                 or "?" in self.path or len(tokens) != 1 or not tokens[0].isascii()
                 or not secrets.compare_digest(tokens[0], self.server.token)):
-            return self.reply(403, error="Erişim reddedildi")
+            return self.reply(403, error=t("Erişim reddedildi", "Access denied"))
         if (len(self.headers.get_all("Content-Type", [])) != 1
                 or self.headers.get_content_type() != "application/json"):
-            return self.reply(415, error="JSON gerekli")
+            return self.reply(415, error=t("JSON gerekli", "JSON required"))
         lengths = self.headers.get_all("Content-Length", [])
         if ("Transfer-Encoding" in self.headers or len(lengths) != 1
                 or not re.fullmatch("[0-9]+", lengths[0])):
-            return self.reply(400, error="Geçersiz içerik uzunluğu")
+            return self.reply(400, error=t("Geçersiz içerik uzunluğu", "Invalid content length"))
         length = lengths[0].lstrip("0") or "0"
         if len(length) > 5 or int(length) > 65536:
-            return self.reply(413, error="İstek çok büyük")
+            return self.reply(413, error=t("İstek çok büyük", "Request too large"))
         try:
             raw = self.rfile.read(int(length))
             data = json.loads(raw.decode("utf-8"))
             if len(raw) != int(length) or not isinstance(data, dict):
                 raise ValueError
         except (ValueError, RecursionError):
-            return self.reply(400, error="Geçersiz JSON")
+            return self.reply(400, error=t("Geçersiz JSON", "Invalid JSON"))
         try:
             result = control(self.server.cwd, self.path, data)
         except (UnicodeError, OSError, sqlite3.Error, subprocess.SubprocessError):
-            return self.reply(500, error="İşlem tamamlanamadı")
+            return self.reply(500, error=t("İşlem tamamlanamadı", "Could not complete the operation"))
         except ValueError as exc:
             return self.reply(400, error=str(exc))
         self.reply(200, **result)
@@ -376,16 +380,18 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = STATIC[url.path]
             try:
                 body = (WEB / name).read_bytes()
+                if url.path == "/" and lang() == "en":
+                    body = body.replace(b'<html lang="tr">', b'<html lang="en">', 1)
             except OSError:
                 return self.send_error(404)
         elif url.path.startswith("/api/"):
             query = {k: v[0] for k, v in parse_qs(url.query).items()}
             if (self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"] or
                     self.server.token not in (query.get("token"), self.headers.get("X-Ork-Token"))):
-                return self.reply(403, error="Erişim reddedildi")
+                return self.reply(403, error=t("Erişim reddedildi", "Access denied"))
             result = api(self.server.cwd, url.path, query)
             if result is None:
-                return self.reply(404, error="Kayıt bulunamadı")
+                return self.reply(404, error=t("Kayıt bulunamadı", "Record not found"))
             body = json.dumps(result).encode()
             mime = "application/json"
         else:
@@ -433,7 +439,8 @@ def open_window(url):
 
 def create_shortcut(desktop_dir=None):
     if os.name != "nt":
-        raise RuntimeError("Masaüstü kısayolu yalnızca Windows üzerinde oluşturulabilir.")
+        raise RuntimeError(t("Masaüstü kısayolu yalnızca Windows üzerinde oluşturulabilir.",
+                             "A desktop shortcut can only be created on Windows."))
     env = dict(os.environ, ORK_DESKTOP=str(Path(desktop_dir).resolve()) if desktop_dir else "",
                ORK_PYTHONW=str(Path(sys.executable).with_name("pythonw.exe")),
                ORK_REPO=str(WEB.parent.parent.resolve()), ORK_ICON=str(WEB / "orkestra.ico"))

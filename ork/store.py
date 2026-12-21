@@ -4,6 +4,7 @@ import threading
 import time
 from contextlib import closing
 
+from .lang import t
 from .config import home
 
 
@@ -62,7 +63,7 @@ class Store:
         rows = self.sql("SELECT data FROM runs WHERE (? IS NULL OR id=?) ORDER BY rowid DESC LIMIT 1",
                         rid, rid)
         if not rows:
-            raise ValueError("Çalışma bulunamadı")
+            raise ValueError(t("Çalışma bulunamadı", "Run not found"))
         return json.loads(rows[0][0])
 
     def task(self, rid, t):

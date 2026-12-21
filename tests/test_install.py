@@ -189,6 +189,7 @@ class InstallTestBase(unittest.TestCase):
                 "CLAUDE_CONFIG_DIR": str(self.config_dir),
                 "HOME": str(self.fake_home),
                 "USERPROFILE": str(self.fake_home),
+                "ORK_LANG": "tr",
             },
             clear=False,
         )
@@ -272,6 +273,13 @@ class TestInstallScenarios(InstallTestBase):
         expected_ork = (ROOT / "bin" / "ork").as_posix()
         self.assertIn(expected_ork, block)
         self.assertIn("ork.cmd", block)
+        for token in (
+            "ork resume",
+            "ork apply <id>",
+            "ork undo <id>",
+            "Its messages are in Turkish or English; tell the user the result in the user's own language.",
+        ):
+            self.assertIn(token, block)
 
         # Windows PATH created as REG_EXPAND_SZ with <repo>/bin and broadcast sent.
         path_val, reg_type = self.fake_reg.get_path()

@@ -7,6 +7,8 @@ import threading
 import time
 from contextlib import contextmanager
 
+from .lang import t
+
 DEFAULTS = dict(max_parallel=3, timeout=1800, check_timeout=1800, checks=[],
                 wait_for_quota_minutes=330, review=True, notify=True,
                 skills_exclude=("codex-devret gemini-devret test-devret lider yonet caveman* cavecrew* "
@@ -38,7 +40,7 @@ def config(root):
     if not isinstance(cfg["checks"], list) or any(
             not isinstance(c, list) or not c or not all(isinstance(s, str) for s in c)
             for c in cfg["checks"]):
-        raise ValueError("Geçersiz kontrol komutu")
+        raise ValueError(t("Geçersiz kontrol komutu", "Invalid check command"))
     return cfg
 
 
@@ -160,7 +162,7 @@ def locked(folder):
             try:
                 pid = path.read_text().strip()
                 if pid and alive(int(pid)):
-                    raise RuntimeError("Bu projede bir çalışma sürüyor")
+                    raise RuntimeError(t("Bu projede bir çalışma sürüyor", "A run is already in progress in this project"))
                 if not pid and time.time() - path.stat().st_mtime < 10:
                     time.sleep(.1)
                     continue
@@ -168,7 +170,7 @@ def locked(folder):
             except FileNotFoundError:
                 pass
     else:
-        raise RuntimeError("Proje kilitli")
+        raise RuntimeError(t("Proje kilitli", "Project is locked"))
     try:
         yield
     finally:

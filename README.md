@@ -44,7 +44,7 @@ The three AIs could also talk to each other directly. Then every message, every 
 | **Rules** | Can be forgotten in a long chat | Written in code and applied the same way in every run |
 | **Files** | Models can overwrite each other's work in the same file | Each task works in its own copy, and Python merges them |
 | **Quota runs out** | The chat stops halfway | Python switches to the other model or waits |
-| **Interrupted** | You explain again where things were | Every stage is saved on disk, and `ork devam` resumes it |
+| **Interrupted** | You explain again where things were | Every stage is saved on disk, and `ork resume` resumes it |
 
 In short, AI does the work that needs thinking, and Python does the work that has exact rules. Python cannot tell whether code is good. The tests and the second model's review are there for that. If your project has no tests, that safety net is weaker.
 
@@ -116,14 +116,14 @@ The first review found problems, ChatGPT fixed them, and the second review passe
 The same request took 530 seconds when the tasks ran one after another. That is one run each, so expect different numbers.
 
 <details>
-<summary>The report that ork printed (in Turkish, shortened)</summary>
+<summary>The report that ork printed (shortened)</summary>
 
 ```text
-Durum: basarili (3c529fb4d727, Bitti)
-Yapılanlar: SQLite veritabanı ve CLI komutlarını geliştir, Mobil uyumlu tek dosyalık HTML rapor üreticisini oluştur, Birim ve CLI testlerini unittest ile yaz
-Modeller (çağrı, giriş/önbellek/çıkış): astra: 5, 600995/477694/8762, neon: 2, 57139/108166/20144
-Testler: geçti
-Kalan sorunlar: yok
+Status: succeeded (3c529fb4d727, Done)
+Completed: Build the SQLite database and CLI commands, Create the mobile-friendly single-file HTML report generator, Write unit and CLI tests with unittest
+Models (calls, in/cache/out): astra: 5, 600995/477694/8762, neon: 2, 57139/108166/20144
+Tests: passed
+Remaining issues: none
 ```
 
 It lists the status, the finished tasks, the calls and tokens per model, the test result and the open problems.
@@ -157,7 +157,7 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
    ```
 
 3. Ask the user to open a new terminal and sign in with their own accounts: `codex login`, `agy`, `claude`. Do not handle their passwords or codes.
-4. Run `ork kontrol` in a new terminal and fix what it reports.
+4. Run `ork check` in a new terminal and fix what it reports.
 5. Ask the user to start a new Claude Code session, so that it reads the new rule.
 
 ### What the installer changes
@@ -166,21 +166,22 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
 - It adds the `bin` folder to your user PATH. On macOS and Linux it prints the line to add instead.
 - If `codex` or `agy` is missing, it runs the official install script from chatgpt.com or antigravity.google. Claude Code is only checked.
 
-`--pathsiz` skips the PATH change and `--aracsiz` skips the tool installs. `python install.py --kaldir` removes the block and the PATH entry. It keeps the CLIs and your run history.
+`--no-path` skips the PATH change and `--no-tools` skips the tool installs. `python install.py --uninstall` removes the block and the PATH entry. It keeps the CLIs and your run history.
 
 ## Commands
 
 | Command | Meaning |
 | --- | --- |
-| `ork "request"` | Plan, write, test, review, apply |
-| `ork durum` | Status |
-| `ork rapor [id]` | Report of a run |
-| `ork devam [id]` | Resume a waiting or failed run |
-| `ork uygula <id>` | Apply a run that stopped on a conflict |
-| `ork geri-al <id>` | Undo an applied run |
-| `ork kontrol [--canli]` | Check the setup. `--canli` sends each model a short real request |
+| `ork "request" [--type code\|test\|research\|docs] [--plan FILE] [--no-review] [--no-skills]` | Plan, write, test, review, apply (`--type` skips planning) |
+| `ork status` | Status |
+| `ork report [id]` | Report of a run |
+| `ork resume [id]` | Resume a waiting or failed run |
+| `ork apply <id>` | Apply a run that stopped on a conflict |
+| `ork undo <id>` | Undo an applied run |
+| `ork check [--live]` | Check the setup. `--live` sends each model a short real request |
+| `ork viewer [--open <id>] [--shortcut]` | Open the live viewer (`--open` focuses a run, `--shortcut` creates a Windows desktop shortcut) |
 
-Commands and messages are in Turkish. You can write requests in any language the models understand.
+Both English and Turkish commands and messages work. Set `ORK_LANG=en` or `ORK_LANG=tr` to select one (by default it follows your system language). You can write requests in any language the models understand.
 
 Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options and settings are in the [Turkish README](README.tr.md), the design is in [SPEC.md](SPEC.md).
 
@@ -194,7 +195,7 @@ Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options a
 
 **Does it commit or push?** No. The change is left uncommitted in your project so that you can look at it first.
 
-**What if I do not like the result?** `ork geri-al <id>` undoes the run. Files you edited afterwards are kept.
+**What if I do not like the result?** `ork undo <id>` undoes the run. Files you edited afterwards are kept.
 
 **Can I use other models?** Yes. Names are set in `ork/config.py` and can be changed in `ork.json`. Your plan must give access to them.
 

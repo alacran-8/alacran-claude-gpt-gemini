@@ -1,15 +1,185 @@
 "use strict";
 
-const players = {
-  chatgpt: { name: "ChatGPT", role: "Viyolonsel", color: "#3fae8a", x: 201, y: 344 },
-  claude: { name: "Claude", role: "Orkestra şefi", color: "#d97757", x: 560, y: 231 },
-  gemini: { name: "Gemini", role: "Keman", color: "#6d9bf5", x: 919, y: 344 }
+const lang = typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "tr";
+const locale = lang === "en" ? "en-US" : "tr-TR";
+// Each entry pairs the Turkish source with its English translation.
+const messages = {
+  title: ["Orkestra | Sahne", "Orkestra | Stage"],
+  selectRun: ["Çalışma seç", "Select a run"],
+  loadingRuns: ["Çalışmalar yükleniyor…", "Loading runs…"],
+  stop: ["Durdur", "Stop"],
+  resume: ["Devam", "Resume"],
+  undo: ["Geri al", "Undo"],
+  newJob: ["Yeni iş", "New job"],
+  view: ["Görünüm", "View"],
+  stage: ["Sahne", "Stage"],
+  flow: ["Şema", "Flow"],
+  stats: ["Kazanç", "Savings"],
+  project: ["Kayıtlı proje", "Registered project"],
+  request: ["İstek", "Request"],
+  cancel: ["Vazgeç", "Cancel"],
+  start: ["Başlat", "Start"],
+  undoTitle: ["Değişiklikler geri alınsın mı?", "Undo changes?"],
+  offline: ["Bağlantı kesildi. Yeniden bağlanılıyor…", "Connection lost. Reconnecting…"],
+  allProjects: ["Tüm kayıtlı projeler", "All registered projects"],
+  usage: ["Model kullanımı", "Model usage"],
+  model: ["Model", "Model"],
+  calls: ["Çağrı", "Calls"],
+  duration: ["Süre", "Duration"],
+  successRate: ["Başarı", "Success rate"],
+  input: ["Girdi tokenı", "Input tokens"],
+  cached: ["Önbellek tokenı", "Cached tokens"],
+  output: ["Çıktı tokenı", "Output tokens"],
+  estimateTitle: ["Claude tasarrufu (tahmin)", "Estimated Claude savings"],
+  legacy: ["Zamanlar yaklaşık, bu çalışmada gönderilen metin kaydedilmemiş", "Times are approximate. Sent messages were not saved for this run."],
+  orchestra: ["Orkestra sahnesi", "Orkestra stage"],
+  workflow: ["Çalışma akışı", "Run workflow"],
+  score: ["Partisyon", "Score"],
+  play: ["Oynat", "Play"],
+  speed: ["Oynatma hızı", "Playback speed"],
+  seek: ["Oynatma konumu", "Playback position"],
+  live: ["Canlıya dön", "Return to live"],
+  notes: ["Çağrı notaları", "Call notes"],
+  timeline: ["Zaman çizelgesi", "Timeline"],
+  details: ["Ayrıntı paneli", "Details panel"],
+  close: ["Ayrıntı panelini kapat", "Close details panel"],
+  sent: ["Gönderilen", "Sent"],
+  reply: ["Cevap", "Reply"],
+  copy: ["Kopyala", "Copy"],
+  message: ["Mesaj metni", "Message text"],
+  cello: ["Viyolonsel", "Cello"],
+  conductor: ["Orkestra şefi", "Conductor"],
+  violin: ["Keman", "Violin"],
+  plan: ["Planlama", "Planning"],
+  tasks: ["Görevler", "Tasks"],
+  check: ["Kontrol", "Check"],
+  review: ["İnceleme", "Review"],
+  apply: ["Uygulama", "Apply"],
+  done: ["Bitti", "Done"],
+  planning: ["Planı yazıyor", "Writing the plan"],
+  fixing: ["Düzeltiyor", "Fixing"],
+  reviewing: ["Kodu inceliyor", "Reviewing code"],
+  architecture: ["Mimari karar veriyor", "Making an architectural decision"],
+  advice: ["Yol gösteriyor", "Giving guidance"],
+  diagnosis: ["Hatayı teşhis ediyor", "Diagnosing the error"],
+  decision: ["Son kararı veriyor", "Making the final decision"],
+  working: ["Görevi yapıyor: {task}", "Working on task: {task}"],
+  waiting: ["Bekliyor", "Waiting"],
+  idle: ["Bu çalışmada kendisine soru gelmedi", "No questions received during this run"],
+  quotaUntil: ["Kota bekliyor, {time}'te açılır", "Waiting for quota until {time}"],
+  waitUntil: ["Bekliyor, {time}'te açılır", "Waiting until {time}"],
+  metrics: ["{count} çağrı · {input} giriş · {output} çıkış", "{count} calls · {input} in · {output} out"],
+  oneCall: ["{count} çağrı · {input} giriş · {output} çıkış", "{count} call · {input} in · {output} out"],
+  unassigned: ["Atanmadı", "Unassigned"],
+  fixes: ["{count} düzeltme", "{count} fixes"],
+  oneFix: ["{count} düzeltme", "{count} fix"],
+  noPrompt: ["Gönderilen metin kaydedilmemiş.", "The sent message was not saved."],
+  noReply: ["Cevap kaydedilmemiş.", "The reply was not saved."],
+  phase: ["Aşama", "Phase"],
+  job: ["İş", "Job"],
+  task: ["Görev", "Task"],
+  none: ["Yok", "None"],
+  started: ["Başlangıç", "Start time"],
+  tokens: ["Token", "Tokens"],
+  tokenCounts: ["{input} giriş, {cache} önbellek, {output} çıkış", "{input} in, {cache} cached, {output} out"],
+  result: ["Sonuç", "Outcome"],
+  running: ["Çalışıyor", "Running"],
+  interrupted: ["kesildi", "Interrupted"],
+  succeeded: ["Başarılı", "Succeeded"],
+  failed: ["Başarısız", "Failed"],
+  conflict: ["Çakışma", "Conflict"],
+  unknown: ["Bilinmiyor", "Unknown"],
+  noCall: ["Bu seçim için henüz çağrı yok.", "No calls yet for this selection."],
+  loadingCall: ["Çağrı yükleniyor…", "Loading call…"],
+  callError: ["Çağrı alınamadı. Yeniden deneniyor…", "Could not load the call. Retrying…"],
+  copied: ["Kopyalandı.", "Copied."],
+  copyError: ["Kopyalanamadı. Metni seçip Ctrl+C kullanın.", "Could not copy. Select the text and press Ctrl+C."],
+  starting: ["Başlatılıyor…", "Starting…"],
+  noProject: ["Kayıtlı proje yok", "No registered projects"],
+  actionError: ["İşlem başarısız oldu ({code}).", "Action failed ({code})."],
+  startSent: ["Başlatma isteği gönderildi.", "Start request sent."],
+  stopSent: ["Durdurma isteği gönderildi.", "Stop request sent."],
+  resumeSent: ["Devam isteği gönderildi.", "Resume request sent."],
+  undoSent: ["Geri alma isteği gönderildi.", "Undo request sent."],
+  unreachable: ["Sunucuya ulaşılamadı. Yeniden denemeden önce işin durumunu kontrol edin.", "Could not reach the server. Check the job status before retrying."],
+  required: ["İsteğinizi yazın.", "Enter your request."],
+  changed: ["İşin durumu değişti. Seçiminizi kontrol edin.", "The job status changed. Check your selection."],
+  unmeasured: ["ölçülmedi", "not measured"],
+  total: ["Toplam", "Total"],
+  absent: ["yok", "none"],
+  estimate: ["README karşılaştırması · Sohbet {chatTokens} token, {chatTurns} tur · Orkestra {orkTokens} token, {orkTurns} tur", "README comparison · Chat: {chatTokens} tokens, {chatTurns} turns · Orkestra: {orkTokens} tokens, {orkTurns} turns"],
+  noRuns: ["Henüz kayıtlı çalışma yok.", "No runs recorded yet."],
+  loadingStats: ["İstatistikler yükleniyor…", "Loading statistics…"],
+  statsError: ["İstatistikler alınamadı. Kazanç düğmesiyle yeniden deneyin.", "Could not load statistics. Select Savings to retry."],
+  stopped: ["Durduruldu", "Stopped"],
+  network: ["İnternet bekliyor", "Waiting for network"],
+  quota: ["Kota bekliyor", "Waiting for quota"],
+  pause: ["Duraklat", "Pause"],
+  loadingRun: ["Çalışma yükleniyor…", "Loading run…"],
+  empty: ["Henüz kayıtlı çalışma yok. Yeni iş düğmesiyle başlayabilirsiniz.", "No runs recorded yet. Select New job to get started."],
+  tests: ["Testler: {result}", "Tests: {result}"],
+  notRun: ["çalıştırılmadı", "not run"],
+  passed: ["geçti", "passed"],
+  noTests: ["test yok", "no tests"],
+  timeout: ["Zaman aşımı", "Timed out"],
+  auth: ["Kimlik doğrulama hatası", "Authentication failed"],
+  missing: ["Araç bulunamadı", "Tool not found"],
+  networkError: ["Bağlantı hatası", "Network error"],
+  quotaError: ["Kota aşıldı", "Quota exceeded"],
+  undoFailed: ["Geri alma tamamlanamadı", "Could not undo changes"],
+  startFailed: ["Çalışma başlatılamadı", "Could not start the run"],
+  projectMissing: ["Proje bulunamadı", "Project not found"],
+  invalidDirectory: ["Geçersiz proje dizini", "Invalid project directory"],
+  alreadyRunning: ["Bu projede bir çalışma sürüyor", "A run is already active in this project"],
+  invalidRequest: ["Geçersiz istek", "Invalid request"],
+  invalidRun: ["Geçersiz çalışma kimliği", "Invalid run ID"],
+  runMissing: ["Çalışma bulunamadı", "Run not found"],
+  inactive: ["Çalışma etkin değil", "Run is not active"],
+  method: ["Yöntem desteklenmiyor", "Unsupported method"],
+  denied: ["Erişim reddedildi", "Access denied"],
+  jsonRequired: ["JSON gerekli", "JSON required"],
+  invalidLength: ["Geçersiz içerik uzunluğu", "Invalid content length"],
+  tooLarge: ["İstek çok büyük", "Request too large"],
+  invalidJson: ["Geçersiz JSON", "Invalid JSON"],
+  incomplete: ["İşlem tamamlanamadı", "Could not complete the action"],
+  recordMissing: ["Kayıt bulunamadı", "Record not found"]
 };
-const phases = { request: "İstek", plan: "Planlama", tasks: "Görevler", check: "Kontrol",
-  review: "İnceleme", apply: "Uygulama", done: "Bitti" };
-const jobs = { plan: "Planı yazıyor", fix: "Düzeltiyor", review: "Kodu inceliyor",
-  architecture: "Mimari karar veriyor", advice: "Yol gösteriyor",
-  diagnosis: "Hatayı teşhis ediyor", decision: "Son kararı veriyor" };
+function t(key, args) {
+  const pair = messages[key];
+  const text = pair[lang === "en" ? 1 : 0] ?? pair[0];
+  return args ? text.replace(/\{(\w+)\}/g, (_,name) => args[name]) : text;
+}
+const serverErrors = Object.fromEntries([
+  "undoFailed", "startFailed", "projectMissing", "invalidDirectory",
+  "alreadyRunning", "invalidRequest", "invalidRun", "runMissing", "inactive", "method",
+  "denied", "jsonRequired", "invalidLength", "tooLarge", "invalidJson",
+  "incomplete", "recordMissing"
+].map(key => [messages[key][0],t(key)]));
+const statuses = {
+  basarili:t("succeeded"), basarisiz:t("failed"), bekliyor:t("waiting"), cakisma:t("conflict"),
+  calisiyor:t("running"), çalışıyor:t("running"), başarısız:t("failed"), bitti:t("done")
+};
+const statusLabel = key => Object.hasOwn(statuses,key) ? statuses[key].toLocaleLowerCase(locale) : key;
+const testResults = {
+  "çalıştırılmadı":t("notRun"), "geçti":t("passed"), "başarısız":statusLabel("basarisiz"), "test yok":t("noTests")
+};
+const outcomes = {
+  ok:t("succeeded"), success:t("succeeded"), basarili:t("succeeded"), done:t("done"),
+  quota:t("quotaError"), timeout:t("timeout"), network:t("networkError"), auth:t("auth"),
+  missing:t("missing"), other:t("failed"), failed:t("failed"), basarisiz:t("failed"),
+  kesildi:t("interrupted")
+};
+
+const players = {
+  chatgpt: { name: "ChatGPT", role: t("cello"), color: "#3fae8a", x: 201, y: 344 },
+  claude: { name: "Claude", role: t("conductor"), color: "#d97757", x: 560, y: 231 },
+  gemini: { name: "Gemini", role: t("violin"), color: "#6d9bf5", x: 919, y: 344 }
+};
+const phases = { request: t("request"), plan: t("plan"), tasks: t("tasks"), check: t("check"),
+  review: t("review"), apply: t("apply"), done: t("done") };
+const jobs = { plan: t("planning"), fix: t("fixing"), review: t("reviewing"),
+  architecture: t("architecture"), advice: t("advice"),
+  diagnosis: t("diagnosis"), decision: t("decision") };
 const lookup = (map, key) => Object.hasOwn(map, key) ? map[key] : key;
 function provider(key) {
   key = (key || "").toLowerCase();
@@ -17,7 +187,7 @@ function provider(key) {
 }
 const player = key => Object.hasOwn(players, provider(key)) ? players[provider(key)] : null;
 const titleOf = (run, c) => run.tasks.find(task => task.id === c.task)?.title || c.task;
-const job = (run, c) => c.purpose === "task" ? "Görevi yapıyor: " + titleOf(run, c) : lookup(jobs, c.purpose);
+const job = (run, c) => c.purpose === "task" ? t("working",{task:titleOf(run,c)}) : lookup(jobs, c.purpose);
 const failed = c => c.ended != null && !!c.outcome && !["ok", "success", "basarili", "done"].includes(c.outcome);
 const callPhase = c => lookup({ task: "tasks", fix: "check", architecture: "plan",
   decision: "review", diagnosis: "check", advice: "plan" }, c.purpose);
@@ -83,13 +253,20 @@ function stateAt(run, t) {
 
 function startScene() {
   const $ = id => document.getElementById(id);
+  document.title = t("title");
+  for (const el of document.querySelectorAll("[data-i18n]")) write(el,t(el.dataset.i18n));
+  for (const el of document.querySelectorAll("[data-aria]")) attr(el,{"aria-label":t(el.dataset.aria)});
   const panel = document.querySelector("aside"), main = document.querySelector("main");
   const query = new URLSearchParams(location.search);
   const token = query.get("token") || "";
   let requestedRun = query.get("run");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const number = new Intl.NumberFormat("tr-TR");
-  const local = (seconds, short = false) => new Date(seconds * 1000).toLocaleTimeString("tr-TR",
+  const number = new Intl.NumberFormat(locale);
+  const percent = new Intl.NumberFormat(locale,{style:"percent"});
+  // Legacy estimates contain Turkish thousands separators even on English pages.
+  const range = value => String(value).replace(/[0-9][0-9.,]*/g,
+    part => number.format(Number(part.replace(/[.,]/g,""))));
+  const local = (seconds, short = false) => new Date(seconds * 1000).toLocaleTimeString(locale,
     short ? { hour: "2-digit", minute: "2-digit" } : {});
   function clock(seconds) {
     const n = Math.max(0, Math.floor(seconds));
@@ -176,12 +353,14 @@ function startScene() {
       const p = players[key], a = s.people[key], c = a.active.at(-1);
       const busy = !!c, conductor = key === "claude";
       const timer = busy ? "  " + clock(duration(c,s.t)) : "";
-      let label = busy ? job(run,c) : "Bekliyor";
-      if (!busy && s.phase === "done" && a.last) label = "Bitti";
+      let label = busy ? job(run,c) : t("waiting");
+      if (!busy && s.phase === "done" && a.last) label = t("done");
       if (conductor && !run.calls.some(c => provider(c.provider) === key))
-        label = "Bu çalışmada kendisine soru gelmedi";
-      if (a.cooldown) label = (a.quota ? "Kota bekliyor, " : "Bekliyor, ") + local(a.cooldown,true) + "'te açılır";
-      const total = `${a.count} çağrı · ${number.format(a.input)} giriş · ${number.format(a.output)} çıkış`;
+        label = t("idle");
+      if (a.cooldown) label = t(a.quota ? "quotaUntil" : "waitUntil",{time:local(a.cooldown,true)});
+      const total = t(a.count === 1 ? "oneCall" : "metrics",{
+        count:number.format(a.count), input:number.format(a.input), output:number.format(a.output)
+      });
       const description = [p.name,p.role,label+timer,total].join(", ");
       attr(f.figure,{"aria-label":description});
       write(f.title,description);
@@ -261,7 +440,7 @@ function startScene() {
     phasesList.forEach((phase,i) => {
       if (phase !== "tasks" || !cols.length) node(phase,20+i*156+(i>2 ? extra : 0),center);
       else {
-        svg(graph,"text",{ x:332,y:32,fill:"#f3e8d2",class:"name" },"Görevler");
+        svg(graph,"text",{ x:332,y:32,fill:"#f3e8d2",class:"name" },t("tasks"));
         cols.forEach((col,j) => col.forEach((task,k) =>
           node(phase,332+j*276,center+(k-(col.length-1)/2)*112,task)));
       }
@@ -301,10 +480,10 @@ function startScene() {
       if (task) {
         const p = player(task.provider);
         attr(n.owner,{ fill:p?.color || "#f3e8d2" });
-        write(n.owner,p?.name || task.provider || "Atanmadı");
-        write(n.status,task.status + "   " + clock(task.seconds));
-      } else write(n.status,index < phaseIndex || n.active && n.phase === "done" ? "bitti" :
-        n.active ? (run.status === "basarisiz" && !run.live ? "başarısız" : "çalışıyor") : "bekliyor");
+        write(n.owner,p?.name || task.provider || t("unassigned"));
+        write(n.status,statusLabel(task.status) + "   " + clock(task.seconds));
+      } else write(n.status,statusLabel(index < phaseIndex || n.active && n.phase === "done" ? "bitti" :
+        n.active ? (run.status === "basarisiz" && !run.live ? "başarısız" : "çalışıyor") : "bekliyor"));
       attr(n.g,{"aria-label":[n.label,n.owner.textContent,n.status.textContent].join(" ")});
     }
     for (const e of edges) {
@@ -321,7 +500,7 @@ function startScene() {
       const b = nodes.find(n => n.phase === "tasks" && n.task?.id === fixes.at(-1).task)
         || nodes.find(n => n.phase === "tasks");
       attr(loop.firstChild,{d:`M${a.x+61} ${a.y-42}V44H${b.x+b.w/2}V${b.y-42}`});
-      write(loop.lastChild,fixes.length+" düzeltme");
+      write(loop.lastChild,t(fixes.length === 1 ? "oneFix" : "fixes",{count:number.format(fixes.length)}));
     }
   }
   function phaseFor(c) {
@@ -415,7 +594,7 @@ function startScene() {
   }
   function showMessage() {
     const text = detail?.[tab];
-    write($("content"),text ?? (tab === "prompt" ? "Gönderilen metin kaydedilmemiş." : "Cevap kaydedilmemiş."));
+    write($("content"),text ?? (tab === "prompt" ? t("noPrompt") : t("noReply")));
     $("content").scrollTop = 0;
     $("copy").disabled = !text;
     write($("feedback"),"");
@@ -428,14 +607,14 @@ function startScene() {
     $("meta").replaceChildren();
     const phase = phaseFor(c);
     const data = [
-      ["Aşama",lookup(phases,phase)],["İş",job(run,c)],["Görev",titleOf(run,c) || "Yok"],
-      ["Model",c.model],["Başlangıç",local(c.started)],["Süre",clock(c.ended == null ? duration(c,end) : c.seconds ?? duration(c,c.ended))],
-      ["Token",`${c.tokens_in} giriş, ${c.tokens_cached} önbellek, ${c.tokens_out} çıkış`],
-      ["Sonuç",c.ended == null ? "Çalışıyor" : c.outcome === "ok" ? "Başarılı" : c.outcome]
+      [t("phase"),lookup(phases,phase)],[t("job"),job(run,c)],[t("task"),titleOf(run,c) || t("none")],
+      [t("model"),c.model],[t("started"),local(c.started)],[t("duration"),clock(c.ended == null ? duration(c,end) : c.seconds ?? duration(c,c.ended))],
+      [t("tokens"),t("tokenCounts",{input:measured(c.tokens_in), cache:measured(c.tokens_cached), output:measured(c.tokens_out)})],
+      [t("result"),c.ended == null ? t("running") : lookup(outcomes,c.outcome)]
     ];
     for (const [name,value] of data) {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
-      write(dt,name); write(dd,value || "Bilinmiyor");
+      write(dt,name); write(dd,value || t("unknown"));
       $("meta").append(dt,dd);
     }
   }
@@ -453,11 +632,11 @@ function startScene() {
     }
     selected = c;
     if (!c) {
-      write($("content"),"Bu seçim için henüz çağrı yok.");
+      write($("content"),t("noCall"));
       return;
     }
     metadata(c);
-    if (!refresh) write($("content"),"Çağrı yükleniyor…");
+    if (!refresh) write($("content"),t("loadingCall"));
     try {
       const result = await api("call",{...params(run),id:c.id});
       if (revision !== request) return;
@@ -466,7 +645,7 @@ function startScene() {
       showMessage();
     } catch {
       if (revision === request) {
-        write($("content"),"Çağrı alınamadı. Yeniden deneniyor…");
+        write($("content"),t("callError"));
         setTimeout(() => {
           if (revision === request) inspect(c,node,label,true);
         },2000);
@@ -479,8 +658,8 @@ function startScene() {
   $("copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(detail[tab]);
-      write($("feedback"),"Kopyalandı.");
-    } catch { write($("feedback"),"Kopyalanamadı. Metni seçip Ctrl+C kullanın."); }
+      write($("feedback"),t("copied"));
+    } catch { write($("feedback"),t("copyError")); }
   };
 
   let busy = false, projectKey, undoTarget, feedbackTimer;
@@ -490,7 +669,7 @@ function startScene() {
     $("undo").hidden = !(run?.applied && !run.undone && run.phase === "done");
     for (const id of ["newJob","stop","resume","undo","request","project"]) $(id).disabled = busy;
     $("start").disabled = busy || !$("project").value;
-    write($("start"),busy ? "Başlatılıyor…" : "Başlat");
+    write($("start"),busy ? t("starting") : t("start"));
   }
   function projectsList(projects) {
     const key = JSON.stringify(projects);
@@ -500,7 +679,7 @@ function startScene() {
     select.replaceChildren(...projects.map(p => new Option(p.name,p.id)));
     if (previous && projects.some(p => String(p.id) === previous)) select.value = previous;
     else if (previous && $("request").value) select.selectedIndex = -1;
-    if (!projects.length) select.append(new Option("Kayıtlı proje yok",""));
+    if (!projects.length) select.append(new Option(t("noProject"),""));
     controls();
   }
   async function post(action, body) {
@@ -519,7 +698,7 @@ function startScene() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.error) {
         write($(starting && $("jobDialog").open ? "jobError" : "actionFeedback"),
-          result?.error || `İşlem başarısız oldu (${response.status}).`);
+          result?.error ? lookup(serverErrors,result.error) : t("actionError",{code:response.status}));
         return;
       }
       if (starting) {
@@ -529,14 +708,14 @@ function startScene() {
         if ($("viewer").hidden) view("showStage");
       }
       write($("actionFeedback"),{
-        start:"Başlatma isteği gönderildi.",stop:"Durdurma isteği gönderildi.",
-        resume:"Devam isteği gönderildi.",undo:"Geri alma isteği gönderildi."
+        start:t("startSent"),stop:t("stopSent"),
+        resume:t("resumeSent"),undo:t("undoSent")
       }[action]);
       feedbackTimer = setTimeout(() => write($("actionFeedback"),""),5000);
       poll();
     } catch {
       write($(starting && $("jobDialog").open ? "jobError" : "actionFeedback"),
-        "Sunucuya ulaşılamadı. Yeniden denemeden önce işin durumunu kontrol edin.");
+        t("unreachable"));
     } finally {
       busy = false;
       controls();
@@ -555,7 +734,7 @@ function startScene() {
     e.preventDefault();
     const request = $("request").value.trim();
     if (!request) {
-      write($("jobError"),"İsteğinizi yazın.");
+      write($("jobError"),t("required"));
       $("request").focus();
       return;
     }
@@ -573,17 +752,17 @@ function startScene() {
   $("confirmUndo").onclick = () => {
     $("undoDialog").close();
     if (run && identity(run) === undoTarget && !$("undo").hidden) post("undo",params(run));
-    else write($("actionFeedback"),"İşin durumu değişti. Seçiminizi kontrol edin.");
+    else write($("actionFeedback"),t("changed"));
   };
 
-  const measured = n => n == null ? "ölçülmedi" : number.format(n);
+  const measured = n => n == null ? t("unmeasured") : number.format(n);
   function renderStats({runs,models,estimate}) {
     const percentages = [runs,...Object.values(models)].some(item => item.success_rate > 1);
-    const rate = n => n == null ? "ölçülmedi" : "%" + number.format(Math.round(percentages ? n : n*100));
+    const rate = n => n == null ? t("unmeasured") : percent.format(percentages ? n/100 : n);
     const totals = $("totals");
     totals.replaceChildren();
-    for (const [key,label] of Object.entries({total:"Toplam",basarili:"Başarılı",basarisiz:"Başarısız",
-      bekliyor:"Bekliyor",cakisma:"Çakışma",calisiyor:"Çalışıyor",success_rate:"Başarı"})) {
+    for (const [key,label] of Object.entries({total:t("total"),basarili:t("succeeded"),basarisiz:t("failed"),
+      bekliyor:t("waiting"),cakisma:t("conflict"),calisiyor:t("running"),success_rate:t("successRate")})) {
       const group = document.createElement("div");
       write(group.appendChild(document.createElement("dt")),label);
       write(group.appendChild(document.createElement("dd")),key === "success_rate" ? rate(runs[key]) : measured(runs[key]));
@@ -597,25 +776,29 @@ function startScene() {
       heading.scope = "row";
       write(heading,name);
       row.append(heading);
-      for (const value of [measured(m.calls),m.seconds == null ? "ölçülmedi" : clock(m.seconds),
-        m.calls ? rate(m.success_rate) : "yok",measured(m.tokens_in),measured(m.tokens_cached),measured(m.tokens_out)])
+      for (const value of [measured(m.calls),m.seconds == null ? t("unmeasured") : clock(m.seconds),
+        m.calls ? rate(m.success_rate) : t("absent"),measured(m.tokens_in),measured(m.tokens_cached),measured(m.tokens_out)])
         write(row.insertCell(),value);
     }
-    write($("estimateTitle"),`Claude tasarrufu (tahmin) · %${estimate.range_pct}`);
-    write($("estimate"),`README karşılaştırması · Sohbet ${estimate.chat_tokens} token, ${estimate.chat_turns} tur · Orkestra ${estimate.ork_tokens} token, ${estimate.ork_turns} tur`);
-    write($("statsStatus"),runs.total ? "" : "Henüz kayıtlı çalışma yok.");
+    const savings = range(estimate.range_pct);
+    write($("estimateTitle"),t("estimateTitle") + " · " + (lang === "en" ? savings+"%" : "%"+savings));
+    write($("estimate"),t("estimate",{
+      chatTokens:range(estimate.chat_tokens), chatTurns:range(estimate.chat_turns),
+      orkTokens:range(estimate.ork_tokens), orkTurns:range(estimate.ork_turns)
+    }));
+    write($("statsStatus"),runs.total ? "" : t("noRuns"));
     $("statsData").hidden = false;
   }
   let statsRevision = 0;
   async function loadStats() {
     const id = ++statsRevision;
     $("statsData").hidden = true;
-    write($("statsStatus"),"İstatistikler yükleniyor…");
+    write($("statsStatus"),t("loadingStats"));
     try {
       const data = await api("stats");
       if (id === statsRevision) renderStats(data);
     } catch {
-      if (id === statsRevision) write($("statsStatus"),"İstatistikler alınamadı. Kazanç düğmesiyle yeniden deneyin.");
+      if (id === statsRevision) write($("statsStatus"),t("statsError"));
     }
   }
   const views = ["showStage","showFlow","showStats"];
@@ -665,11 +848,13 @@ function startScene() {
     previous = now;
     state = stateAt(run,cursor ?? end);
     const waiting = run.status === "bekliyor" && !run.live && state.t >= end;
-    write($("phase"),!waiting ? lookup(phases,state.phase) : run.stopped ? "Durduruldu" :
-      run.waiting === "network" ? "İnternet bekliyor" : run.waiting ? "Kota bekliyor" : "Bekliyor");
+    const phaseLabel = !waiting ? lookup(phases,state.phase) : run.stopped ? t("stopped") :
+      run.waiting === "network" ? t("network") : run.waiting ? t("quota") : t("waiting");
+    const tests = run.tests && state.t >= end ? t("tests",{result:lookup(testResults,run.tests)}) : "";
+    write($("phase"),tests ? phaseLabel + " · " + tests : phaseLabel);
     write($("elapsed"),clock(state.t-start));
     write($("end"),clock(end-start));
-    write($("play"),playing ? "Duraklat" : "Oynat");
+    write($("play"),playing ? t("pause") : t("play"));
     $("play").disabled = $("speed").disabled = $("seek").disabled = end <= start;
     $("live").disabled = cursor == null;
     $("seek").max = end-start;
@@ -710,7 +895,7 @@ function startScene() {
     playing = false;
     main.hidden = $("legacy").hidden = true;
     $("message").hidden = false;
-    write($("message"),"Çalışma yükleniyor…");
+    write($("message"),t("loadingRun"));
     write($("elapsed"),"00:00");
     write($("phase"),"");
   }
@@ -753,7 +938,7 @@ function startScene() {
       const choice = linked || runs.find(r=>identity(r)===select.value) || runs[0];
       if (run && choice && identity(run) !== identity(choice)) reset();
       const options = runs.map(r => [identity(r),[r.project_name,r.request.split(/\r?\n/)[0],
-        lookup({basarili:"başarılı",basarisiz:"başarısız",cakisma:"çakışma",calisiyor:"çalışıyor"},r.status)].join(" · ")]);
+        statusLabel(r.status)].join(" · ")]);
       const key = JSON.stringify(options);
       if (key !== optionsKey) {
         optionsKey = key;
@@ -769,7 +954,7 @@ function startScene() {
       if (choice && select.value !== identity(choice)) select.value = identity(choice);
       if (!choice) {
         reset();
-        write($("message"),"Henüz kayıtlı çalışma yok. Yeni iş düğmesiyle başlayabilirsiniz.");
+        write($("message"),t("empty"));
       } else {
         const data = await api("run",params(choice));
         if (identity(data) === select.value) receive(data);

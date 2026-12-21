@@ -48,6 +48,7 @@ class Repo(unittest.TestCase):
         self.home = self.base / "home"
         self.scenario = self.base / "scenario.json"
         self.env = dict(os.environ, PYTHONPATH=str(ROOT), ORK_HOME=str(self.home),
+                        ORK_LANG="tr",
                         ORK_CLAUDE_HOME=str(self.base/"claude"),
                         ORK_CODEX_BIN=FAKE, ORK_AGY_BIN=FAKE, ORK_CLAUDE_BIN=FAKE,
                         FAKE_SCENARIO=str(self.scenario), XDG_CONFIG_HOME=str(self.base),
@@ -514,7 +515,8 @@ class Notifications(unittest.TestCase):
         windows = Mock(wraps=os)
         windows.name = "nt"
         windows.environ = os.environ
-        for context in (patch.object(cli, "os", windows, create=True), patch.object(sys, "platform", "win32"),
+        for context in (patch.dict(os.environ, {"ORK_LANG": "tr"}),
+                        patch.object(cli, "os", windows, create=True), patch.object(sys, "platform", "win32"),
                         patch.object(sp, "CREATE_NO_WINDOW", 0x08000000, create=True),
                         patch.object(sp, "DETACHED_PROCESS", 8, create=True),
                         patch.object(sp, "CREATE_NEW_PROCESS_GROUP", 512, create=True)):

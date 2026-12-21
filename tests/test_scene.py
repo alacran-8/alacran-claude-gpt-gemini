@@ -94,6 +94,7 @@ class SceneBase(unittest.TestCase):
             os.environ,
             PYTHONPATH=str(ROOT),
             ORK_HOME=str(self.home),
+            ORK_LANG="tr",
             ORK_CLAUDE_HOME=str(self.base / "claude"),
             ORK_CODEX_BIN=FAKE,
             ORK_AGY_BIN=FAKE,

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.request import getproxies
 
+from .lang import t
 from .config import home, run
 
 BINS = {"astra": "codex", "neon": "agy", "claude": "claude"}
@@ -168,7 +169,7 @@ def parse(provider, out):
                 error = str(e.get("error") or message or "ERROR")
                 message = ""
     if not isinstance(message, str):
-        raise ValueError("Geçersiz yanıt")
+        raise ValueError(t("Geçersiz yanıt", "Invalid response"))
     return message, error, tokens
 
 
@@ -186,7 +187,7 @@ class Providers:
         low = [t for _, pct, t in usage() if pct <= 3]
         if low:
             self.db.cool("neon", max(low), "quota")
-            self.db.event(self.rid, "neon: kota düşük")
+            self.db.event(self.rid, t("neon: kota düşük", "neon: low quota"))
 
     def probed(self, provider):
         # A custom binary may use another host, so only the known ones are probed.
@@ -197,9 +198,11 @@ class Providers:
         if provider == "neon":
             model += "-" + EFFORT
         if self.probed(provider) and not online():
-            r = Result(error_kind="network", error="İnternet bağlantısı yok", reset_at=time.time() + NETWORK_WAIT)
+            r = Result(error_kind="network", error=t("İnternet bağlantısı yok",
+                                                     "No internet connection"), reset_at=time.time() + NETWORK_WAIT)
             self.db.cool(provider, r.reset_at, "network")
-            self.db.event(self.rid, f"{provider}: internet yok, bekleniyor")
+            self.db.event(self.rid, t(f"{provider}: internet yok, bekleniyor",
+                                      f"{provider}: offline, waiting for internet access"))
             return r
         tid = self.db.trace_start(self.rid, task, provider, model, purpose, prompt)
         try:
@@ -242,19 +245,20 @@ class Providers:
             r.tokens_out = int(u.get("output_tokens", 0)) + int(u.get("thinking_tokens", 0))
             r.ok = not code and not failure
             if not r.ok:
-                r.error = (failure + " " + err).strip() or f"Çıkış kodu {code}"
+                r.error = (failure + " " + err).strip() or t(f"Çıkış kodu {code}", f"Exit code {code}")
         except sp.TimeoutExpired as e:
             out, err = [(s.decode("utf-8", "replace") if isinstance(s, bytes) else s or "")
                         for s in [e.output, e.stderr]]
-            r.error_kind, r.error = "timeout", "Zaman aşımı"
+            r.error_kind, r.error = "timeout", t("Zaman aşımı", "Timed out")
         except ConnectionError:
-            r.error_kind, r.error = "network", "İnternet koptu, çağrı kesildi"
+            r.error_kind, r.error = "network", t("İnternet koptu, çağrı kesildi",
+                                                 "Internet connection lost, call interrupted")
         except FileNotFoundError as e:
             r.error_kind, r.error = "missing", str(e)
         except (ValueError, TypeError, AttributeError, KeyError, OSError):
             # A failing CLI may print a plain diagnostic instead of its JSON protocol.
             plain = out if code and not re.search(r'^\s*[{"\[]', out, re.M) else ""
-            r.error = (err + " " + plain).strip() or "Geçersiz sağlayıcı yanıtı"
+            r.error = (err + " " + plain).strip() or t("Geçersiz sağlayıcı yanıtı", "Invalid provider response")
         finally:
             if brief:
                 brief.unlink(missing_ok=True)

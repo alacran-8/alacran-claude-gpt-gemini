@@ -2,6 +2,8 @@ import json
 import re
 from pathlib import Path
 
+from .lang import STATUS, t
+
 CODE = set("code backend frontend ui db refactor bugfix integration optimization".split())
 READ = {"research", "analysis"}
 KINDS = CODE | READ | {"test", "docs", "visual", "3d"}
@@ -120,12 +122,16 @@ def task(r, t, deps):
 
 
 def memory(g, db, r):
-    files = {"AGENTS.md": "Yalnızca görev kapsamını değiştir. Gizli bilgileri paylaşma.\n"
-             "Testleri zayıflatma. Git yazma işlemlerini ork yönetir.\n",
-             "GEMINI.md": "AGENTS.md kurallarını uygula.\nTest, araştırma ve belge görevlerine odaklan.\n",
-             "CLAUDE.md": "AGENTS.md kurallarını uygula.\nMimari karar ve inceleme desteği ver.\n",
-             "PROJECT.md": "# Proje\n\n" + r["summary"] + "\n",
-             "DECISIONS.md": "# Kararlar\n", "TASKS.md": "# Görevler\n"}
+    files = {"AGENTS.md": t("Yalnızca görev kapsamını değiştir. Gizli bilgileri paylaşma.\n"
+                            "Testleri zayıflatma. Git yazma işlemlerini ork yönetir.\n",
+                            "Change only what the task covers. Do not share secrets.\n"
+                            "Do not weaken tests. ork handles Git writes.\n"),
+             "GEMINI.md": t("AGENTS.md kurallarını uygula.\nTest, araştırma ve belge görevlerine odaklan.\n",
+                            "Follow the rules in AGENTS.md.\nFocus on test, research and documentation tasks.\n"),
+             "CLAUDE.md": t("AGENTS.md kurallarını uygula.\nMimari karar ve inceleme desteği ver.\n",
+                            "Follow the rules in AGENTS.md.\nSupport architecture decisions and reviews.\n"),
+             "PROJECT.md": t("# Proje", "# Project") + "\n\n" + r["summary"] + "\n",
+             "DECISIONS.md": t("# Kararlar\n", "# Decisions\n"), "TASKS.md": t("# Görevler\n", "# Tasks\n")}
     for name, content in files.items():
         p = g.int / name
         if not p.exists() and not p.is_symlink() and not (g.root / name).exists():
@@ -136,7 +142,7 @@ def memory(g, db, r):
         start, end = b"<!-- ork:start -->", b"<!-- ork:end -->"
         data = p.read_bytes()
         rows = db.sql("SELECT data,status FROM tasks ORDER BY rowid DESC LIMIT 10")
-        lines = [f"- {json.loads(d)['title'].splitlines()[0] if json.loads(d)['title'] else '?'} ({s})"
+        lines = [f"- {json.loads(d)['title'].splitlines()[0] if json.loads(d)['title'] else '?'} ({t(s, STATUS.get(s, s))})"
                  for d, s in rows]
         block = b"\n" + "\n".join(lines).replace("<!--", "").encode() + b"\n"
         if start not in data and end not in data:

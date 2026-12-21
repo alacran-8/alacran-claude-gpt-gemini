@@ -7,10 +7,16 @@ import subprocess as sp
 import sys
 from pathlib import Path
 
+from .lang import t
 from .config import run
 from .gitops import detach, junctions
 
 NPM = "npm.cmd" if os.name == "nt" else "npm"
+
+
+def result_label(value):
+    labels = {"çalıştırılmadı": "not run", "geçti": "passed", "başarısız": "failed", "test yok": "no tests"}
+    return t(value, labels.get(value, value))
 
 
 def commands(g, cfg):
