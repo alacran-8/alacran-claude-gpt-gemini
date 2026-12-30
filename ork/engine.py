@@ -113,7 +113,7 @@ class Engine:
             try:
                 res = self.call(provider, purpose, prompt, p)
             finally:
-                self.g.remove(p)
+                self.discard(p)
         return res.text if res.ok else None
 
     def planning(self):
@@ -234,7 +234,7 @@ class Engine:
                     self.db.task(self.rid, t)
                 return
             finally:
-                g.remove(p)
+                self.discard(p)
         if self.stop.is_set():
             raise Waiting
         t.update(status="basarisiz")
@@ -312,11 +312,25 @@ class Engine:
     def check(self):
         g, r = self.g, self.r
         while True:
-            tests, failure = checks.check(g, self.api)
+            tests, failure = checks.check(g, self.api, r.get("known"))
             self.check_stop()
             self.save(tests=tests)
+            if failure and "known" not in r:  # Were the checks failing before the run?
+                g.checkout(g.int, "base", deps=False)
+                known = checks.baseline(g, self.api)
+                self.check_stop()
+                self.save(known=known)
+                if known:
+                    g.checkout(g.int, deps=False)
+                    continue
             g.checkout(g.int, deps=False)
             if not failure:
+                if tests == checks.KNOWN and not r["research"] and r["fixes"] < 8 \
+                        and not r.get("known_tried"):
+                    self.save(known_tried=True)
+                    if self.fix("astra", self.known_failures() + "Fix them only if the request is about them. "
+                                "If they are unrelated to the request, change nothing."):
+                        continue
                 return "review"
             if r["research"] or r["fixes"] >= 8:
                 raise RuntimeError(lang.t("Kontroller başarısız", "Checks failed"))
@@ -329,9 +343,15 @@ class Engine:
             if count == 4:
                 diagnosis = self.readonly("claude", "diagnosis", "Diagnose:\n" + failure)
                 failure += "\nDiagnosis: " + (diagnosis or "")[:1000]
+            if r.get("known"):
+                failure += "\n" + self.known_failures() + "Those are not yours to fix."
             self.fix(provider, failure)
             counts[sig] = count + 1
             self.save()
+
+    def known_failures(self):
+        return "These checks failed before the task too:\n" + "\n".join(
+            k[:300] + "\n" + v["text"] for k, v in self.r["known"].items())[:3000] + "\n"
 
     def own_files(self):
         """Memory files written only by ork, so the reviewer does not judge them as task output."""
@@ -388,7 +408,7 @@ class Engine:
         base = g.ref+"base"
         tasks = self.db.tasks(self.rid)
         if not r["review"] or r["research"] or not r.get("review_step") and \
-                self.lines(base, "HEAD", g.int) <= 15:
+                r["tests"] != checks.KNOWN and self.lines(base, "HEAD", g.int) <= 15:
             if r["review"] and not r["research"]:
                 self.save(review_skipped=True)
             return "apply"
@@ -406,7 +426,9 @@ class Engine:
                       "Security, data loss and wrong results always count. Inputs no realistic user reaches are low. "
                       "Strict JSON {ok:boolean,issues:[{severity:high|medium|low,file,detail}]}. "
                       + lang.t("Turkish details.\n", "English details.\n")
-                      + r["request"] + "\n" + r.get("review_issues", "") + "\n" + diff)
+                      + r["request"] + "\n" + r.get("review_issues", "") + "\n"
+                      + (self.known_failures() + "They are a high issue only if the request is about them.\n"
+                         if r["tests"] == checks.KNOWN else "") + diff)
             provider, issues = self.get_review(preferred, prompt)
             note = lang.REVIEW_WARNING
             if totals[provider] > sum(totals.values()) / 2 and note not in r["issues"]:
@@ -435,7 +457,8 @@ class Engine:
                                               "Could not obtain a decision for a high-risk issue")) from None
             self.save(pending_fix=[provider, details])
         before = g.git(g.int, "rev-parse", "HEAD")
-        if not self.fix("astra", details):
+        # A rejected or empty fix leaves the worktree clean, so it can be tried again.
+        if not any(self.fix(k, details) for k in ("astra", "astra", "neon")):
             raise RuntimeError(lang.t("İnceleme düzeltmesi başarısız", "Review fix failed"))
         self.save(review_step=step+1, review_base=before, review_issues=details, reviewer=provider,
                   pending_fix=None)
@@ -457,6 +480,7 @@ class Engine:
             if r.get("stopped"):
                 self.save(stopped=False)
             self.check_stop()
+            self.db.warm("auth", "missing")  # The user may have signed in or installed it since.
             if not r.get("usage_checked"):
                 self.api.preflight()
                 self.save(usage_checked=True)
@@ -482,5 +506,19 @@ class Engine:
         finally:
             self.finished.set()
             watcher.join()
-            self.g.cleanup()
+            self.cleanup()
         return r
+
+    def discard(self, p):
+        try:
+            self.g.remove(p)
+        except (OSError, RuntimeError) as e:  # The next checkout of this folder tries again.
+            self.db.event(self.rid, lang.t("Geçici klasör silinemedi: ", "Could not remove temporary folder: ")
+                          + str(e)[:200])
+
+    def cleanup(self):
+        try:
+            self.g.cleanup()
+        except (OSError, RuntimeError) as e:  # A locked folder must not hide the result of the run.
+            self.db.event(self.rid, lang.t("Geçici klasör silinemedi: ", "Could not remove temporary folder: ")
+                          + str(e)[:200])

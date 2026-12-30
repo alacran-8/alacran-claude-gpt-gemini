@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess as sp
 import sys
+from collections import Counter
 from pathlib import Path
 
 from .lang import t
@@ -14,7 +15,13 @@ from .gitops import detach, junctions
 NPM = "npm.cmd" if os.name == "nt" else "npm"
 
 
+FAILURE = r"error|fail|traceback|assert|exception|panic"
+KNOWN = "önceden kırık"  # Stored value: every failure already existed before the run.
+
+
 def result_label(value):
+    if value == KNOWN:
+        return t("başarısız, bu işten önce de böyleydi", "failed, already failing before this run")
     labels = {"çalıştırılmadı": "not run", "geçti": "passed", "başarısız": "failed", "test yok": "no tests"}
     return t(value, labels.get(value, value))
 
@@ -74,7 +81,7 @@ def excerpt(output):
     lines = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", output).splitlines()
     keep = set(range(max(0, len(lines) - 8), len(lines)))
     for i, line in enumerate(lines):
-        if re.search(r"error|fail|traceback|assert|exception|panic", line, re.I):
+        if re.search(FAILURE, line, re.I):
             keep.update(range(max(i-2, 0), min(i+3, len(lines))))
     return "\n".join(dict.fromkeys(lines[i] for i in sorted(keep)))[-4000:]
 
@@ -84,32 +91,65 @@ def signature(text):
     return hashlib.sha256(normalized.encode()).hexdigest()
 
 
-def check(g, providers):
+def failures(output):
+    """Failure lines without numbers that change between runs. Names keep their digits: test_1 is not test_2."""
+    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]|[\s,|]*\b\d+ (?:passed|warnings?)\b", "", output)
+    text = re.sub(r"0x[0-9a-fA-F]+|(?<![\w\[])\d+(?:\.\d+)*", "#", text)
+    return [line.strip() for line in text.splitlines() if re.search(FAILURE, line, re.I)]
+
+
+def baseline(g, providers):
+    """Failures of the user's own files. The integration worktree must hold the base revision."""
+    found = {}
+    try:
+        for cmd in commands(g, providers.cfg):
+            code, output, comparable, empty = execute(cmd, g, providers, "baseline")
+            if code and comparable and not empty and failures(output):
+                found[" ".join(cmd)] = dict(lines=failures(output), text=excerpt(output)[-1500:])
+        return found
+    finally:
+        detach(g.int)
+
+
+def execute(cmd, g, providers, log="check"):
+    argv = list(cmd)
+    if argv[0] in ("python", "python3"):
+        argv[0] = sys.executable
+    comparable = True
+    try:
+        code, out, err = run(argv, g.int, providers.cfg["check_timeout"], CI="1")
+        output = out + "\n" + err
+    except (OSError, sp.TimeoutExpired) as e:
+        code, output, comparable = 1, str(e), False
+    providers.log(log, " ".join(cmd) + "\n" + output)
+    empty = (code in (0, 5) and re.search(r"Ran 0 tests\b", output)) or \
+        (code == 5 and any(Path(s).stem == "pytest" for s in cmd)) or \
+        (not code and cmd == ["node", "--test"] and "# tests 0" in output)
+    return code, output, comparable, empty
+
+
+def check(g, providers, known=None):
     results = []
     unittest_found = None
     try:
         for cmd in commands(g, providers.cfg):
-            argv = list(cmd)
-            if argv[0] in ("python", "python3"):
-                argv[0] = sys.executable
-            try:
-                code, out, err = run(argv, g.int, providers.cfg["check_timeout"], CI="1")
-                output = out + "\n" + err
-            except (OSError, sp.TimeoutExpired) as e:
-                code, output = 1, str(e)
+            code, output, comparable, empty = execute(cmd, g, providers)
             label = " ".join(cmd)
-            providers.log("check", label + "\n" + output)
-            empty = (code in (0, 5) and re.search(r"Ran 0 tests\b", output)) or \
-                (code == 5 and any(Path(s).stem == "pytest" for s in cmd)) or \
-                (not code and cmd == ["node", "--test"] and "# tests 0" in output)
             if "unittest" in cmd and "discover" in cmd and (not code or empty):
                 unittest_found = bool(unittest_found) or not empty
+                continue
+            old = (known or {}).get(label)
+            now = failures(output)
+            if code and not empty and comparable and old and now and Counter(now) <= Counter(old["lines"]):
+                results.append(KNOWN)
                 continue
             results.append("test yok" if empty else "başarısız" if code else "geçti")
             if code and not empty:
                 return "başarısız", (label[:500] + "\n" + excerpt(output))[:4000]
         if unittest_found is not None:
             results.append("geçti" if unittest_found else "test yok")
+        if KNOWN in results:
+            return KNOWN, ""
         return ("test yok" if "test yok" in results or not results else "geçti"), ""
     finally:
         detach(g.int)

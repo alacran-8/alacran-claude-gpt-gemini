@@ -160,7 +160,7 @@ class Git:
     def snapshot(self):
         self.folder.mkdir(parents=True, exist_ok=True)
         head = self.git(self.root, "rev-parse", "--verify", "HEAD", optional=True)
-        with tempfile.TemporaryDirectory(dir=self.folder) as tmp:
+        with tempfile.TemporaryDirectory(dir=self.folder, ignore_cleanup_errors=True) as tmp:
             env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
             if head:
                 self.git(self.root, "read-tree", head, **env)

@@ -13,7 +13,7 @@ from .lang import STATUS, issue_text, t
 from .config import config, home, launcher_env, locked, run
 from .engine import Engine
 from .gitops import Git, MANIFEST
-from .prompts import READ
+from .prompts import MEMORY, READ
 from .providers import Providers, BINS, binary, usage
 from .store import Store
 
@@ -68,7 +68,7 @@ class Parser(argparse.ArgumentParser):
 
 def report(g, db, r):
     status = r["status"]
-    names = list(g.changes())
+    names = sorted(g.changes(), key=MEMORY.__contains__)
     tasks = db.tasks(r["id"])
     completed = [task["title"] for task in tasks if task["status"] == "basarili"]
     issues = [issue_text(x) for x in r["issues"]] + r.get("conflicts", [])
@@ -110,8 +110,10 @@ def control(db, cfg, live):
                 code, _, _ = run(exe + cmd, home(), 15)
                 print(t("Oturum:", "Session:"), t("açık", "active") if not code else t("doğrulanamadı", "could not verify"))
             if live:
-                with tempfile.TemporaryDirectory(dir=home()) as tmp:
+                with tempfile.TemporaryDirectory(dir=home(), ignore_cleanup_errors=True) as tmp:
                     ok = api.call(provider, "probe", "Reply OK", Path(tmp)).ok
+                    if ok:
+                        db.warm(provider=provider)
                     print(t("Canlı deneme:", "Live check:"), t("başarılı", "succeeded") if ok else t("başarısız", "failed"))
         except (OSError, sp.TimeoutExpired):
             print(provider, t("kullanılamıyor", "unavailable"))
@@ -202,6 +204,7 @@ def dispatch(g, db, args):
                 db.save(r)
             r = execute(Engine(g, db, cfg, r), cfg, g.root.name)
         elif cmd in ("uygula", "geri-al"):
+            job = Engine(g, db, cfg, r)
             undo = cmd == "geri-al"
             if r["phase"] != "done" or undo != r["applied"]:
                 raise ValueError(t("Bu çalışmada işlem yapılamaz", "This operation is not available for this run"))
@@ -212,7 +215,7 @@ def dispatch(g, db, args):
                     r.update(applied=not undo, undone=undo)
                 db.save(r)
             finally:
-                g.cleanup()
+                job.cleanup()
     else:
         if cmd is None:
             cmd = args.text
@@ -281,7 +284,7 @@ def main(argv=None):
             db = Store(home())
             with locked(db.path):
                 return control(db, config(home()), args.canli)
-        with tempfile.TemporaryDirectory(dir=home()) as tmp:
+        with tempfile.TemporaryDirectory(dir=home(), ignore_cleanup_errors=True) as tmp:
             g = Git(Path.cwd(), Path(tmp), args.request not in ("durum", "rapor", "devam", "uygula", "geri-al"))
             db = Store(g.root)
             if args.request in ("durum", "rapor"):

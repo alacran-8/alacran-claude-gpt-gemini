@@ -62,7 +62,8 @@ def cooldowns(now):
 
 def active(folder):
     with suppress(*UNAVAILABLE):
-        return config.alive(int((folder / "lock").read_text("ascii")))
+        lock = folder / "lock"
+        return config.alive(int(lock.read_text("ascii")), lock.stat().st_mtime)
     return False
 
 

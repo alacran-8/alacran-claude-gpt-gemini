@@ -87,6 +87,12 @@ class Store:
     def cool(self, provider, until, reason):
         self.sql("INSERT OR REPLACE INTO cooldowns VALUES(?,?,?)", provider, until, reason, shared=True)
 
+    def warm(self, *reasons, provider=None):
+        for reason in reasons:
+            self.sql("DELETE FROM cooldowns WHERE reason=?", reason, shared=True)
+        if provider:
+            self.sql("DELETE FROM cooldowns WHERE provider=?", provider, shared=True)
+
     def cooldowns(self):
         return dict(self.sql("SELECT provider,until FROM cooldowns WHERE until>?", time.time(), shared=True))
 

@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FAKE = str(ROOT/"tests/fake_cli.py")
 QUOTA = {"error": "quota limit reached, try again in 2h 5m"}
 OK = ["python", "-c", "print('ok')"]
-BAD = ["python", "-c", "raise AssertionError('broken')"]
+BAD = ["python", "-c", "import os; assert not os.path.exists('a'), 'broken'"]  # broken by the task
+OLD = ["python", "-c", "raise AssertionError('old')"]  # broken before the task
 
 
 def task(i=1, kind="code", files=None, deps=None):
@@ -316,13 +317,43 @@ class Repo(unittest.TestCase):
 
     def test_weakening_guard(self):
         (self.root/"test_x.py").write_text("def test_a():\n    assert 1\n")
-        self.settings([["python", "-c", "import os; assert os.path.exists('fixed')"]])
+        self.settings([["python", "-c", "import os; assert os.path.exists('fixed') or not os.path.exists('a')"]])
         self.script(astra=[write(a="start"), write(**{"test_x.py": "", "fixed": "bad"}), write(fixed="ok")],
                     neon=[{"text": {"ok": True, "issues": []}}])
         self.call("go", "--tur", "kod")
         self.assertIn("Test weakened", self.record("astra", 2)["prompt"])
         self.assertEqual((self.root/"fixed").read_text(), "ok")
         self.assertIn("assert", (self.root/"test_x.py").read_text())
+
+    def test_failures_from_before_the_run_do_not_block_it(self):
+        self.settings([OLD])
+        self.script(astra=[write(a="x"), {}], neon=[{"text": {"ok": True, "issues": []}}])
+        out = self.call("go", "--tur", "kod")
+        self.assertIn("bu işten önce de böyleydi", out)
+        self.assertEqual((self.root/"a").read_text(), "x")
+        self.assertEqual(self.sql("SELECT purpose FROM calls ORDER BY rowid"), [("task",), ("fix",), ("review",)])
+        self.assertIn("failed before the task too", self.record("astra", 1)["prompt"])
+        self.assertIn("failed before the task too", self.record("neon", 0)["prompt"])
+
+    def test_new_failure_beside_an_old_one_is_fixed(self):
+        self.settings([OLD, BAD])
+        self.script(astra=[write(a="x"), {"write": {"a": None, "b": "ok"}}, {}],
+                    neon=[{"text": {"ok": True, "issues": []}}])
+        self.call("go", "--tur", "kod")
+        self.assertFalse((self.root/"a").exists())
+        self.assertIn("broken", self.record("astra", 1)["prompt"])
+        self.assertIn("not yours to fix", self.record("astra", 1)["prompt"])
+
+    def test_known_failures_need_the_same_lines(self):
+        old = checks.failures("..F\nFAIL: test_1 (a.T)\nAssertionError: 1 != 2\nFAILED (failures=1)\n1 failed in 0.1s")
+        same = "...F\nFAIL: test_1 (a.T)\nAssertionError: 3 != 2\nFAILED (failures=1)\n1 failed, 9 passed in 2.4s"
+        self.assertEqual(checks.failures(same), old)
+        self.assertNotEqual(checks.failures(same.replace("test_1", "test_2")), old)
+        self.assertGreater(len(checks.failures(same + "\nAssertionError: 3 != 2")), len(old))
+
+    def test_report_lists_project_files_before_memory(self):
+        self.script(astra=[write(**{"z.txt": "x"})])
+        self.assertRegex(self.call("go", "--tur", "kod"), r"Değişen dosyalar \(7\): z\.txt, AGENTS")
 
     def test_fix_cap(self):
         self.settings([["python", "-c", "raise Exception(open('letter').read())"]])
@@ -625,6 +656,17 @@ class Units(unittest.TestCase):
                     self.fail("Second lock acquired")
             self.assertFalse((folder/"lock").exists())
 
+    def test_lock_of_reused_pid_is_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp)/"lock"
+            lock.write_text(str(os.getpid()))
+            self.assertTrue(alive(os.getpid(), lock.stat().st_mtime))
+            if os.name == "nt":
+                os.utime(lock, (1e9, 1e9))  # Written long before this process started.
+                with locked(Path(tmp)):
+                    pass
+                self.assertFalse(lock.exists())
+
     def test_filters(self):
         self.assertTrue(prompts.overlap(["src/*.py"], ["src/sub/**"]))
         self.assertTrue(prompts.overlap([], ["a"]))
@@ -637,5 +679,11 @@ class Units(unittest.TestCase):
         now = datetime.now().timestamp()
         self.assertAlmostEqual(providers.reset("try again in 2h 5m")-now, 7500, delta=2)
         self.assertEqual(datetime.fromtimestamp(providers.reset("try again at 3:45 PM")).hour, 15)
+        log = "try again at 3:45 PM. 2026-12-16T07:30:29.971406Z ERROR codex_models_manager"
+        self.assertEqual(providers.reset(log), providers.reset("try again at 3:45 PM"))
+        self.assertEqual(providers.reset("try again at Jan 5th, 2031 3:05 PM"), datetime(2031, 1, 5, 15, 5).timestamp())
+        for text, seconds in (("2 days 3 hours 5 minutes", 183900), ("1 hour and 20 min", 4800), ("2h5m", 7500),
+                              ("1.5s", 1.5), ("500ms", .5)):
+            self.assertAlmostEqual(providers.reset("try again in " + text)-datetime.now().timestamp(), seconds, delta=2)
         self.assertEqual(providers.reset("2026-12-21T05:10:29Z"), datetime.fromisoformat(
             "2026-12-21T05:10:29+00:00").timestamp())

@@ -129,18 +129,24 @@ def run(argv, cwd, timeout, prompt=None, lost=None, **env):
                     kernel.CloseHandle(p.job)
 
 
-def alive(pid):
+def alive(pid, since=None):
+    """With since, a process started after that time is another one that got the same pid."""
     if pid <= 0:
         return False
     if os.name == "nt":
-        handle = kernel.OpenProcess(0x100000, False, pid)
+        handle = kernel.OpenProcess(0x101000, False, pid)
         if not handle:
             return ct.get_last_error() != 87
         handle = ct.c_void_p(handle)
         try:
+            times = [ct.c_ulonglong() for _ in range(4)]
+            if since and kernel.GetProcessTimes(handle, *map(ct.byref, times)) and \
+                    times[0].value / 1e7 - 11644473600 > since + 2:
+                return False
             return kernel.WaitForSingleObject(handle, 0) != 0
         finally:
             kernel.CloseHandle(handle)
+    # shortcut: since is ignored here, read the start time from /proc or ps if stale locks appear on macOS or Linux.
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -161,7 +167,7 @@ def locked(folder):
         except FileExistsError:
             try:
                 pid = path.read_text().strip()
-                if pid and alive(int(pid)):
+                if pid and alive(int(pid), path.stat().st_mtime):
                     raise RuntimeError(t("Bu projede bir çalışma sürüyor", "A run is already in progress in this project"))
                 if not pid and time.time() - path.stat().st_mtime < 10:
                     time.sleep(.1)

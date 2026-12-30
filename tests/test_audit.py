@@ -51,7 +51,7 @@ class Local(unittest.TestCase):
         self.engine.save(summary="iş", research=False, usage_checked=True)
         self.r = self.engine.r
 
-    def checkout(self, p, deps=False):
+    def checkout(self, p, rev="result", deps=False):
         if p.exists():
             shutil.rmtree(p)
         p.mkdir()
@@ -76,6 +76,23 @@ class Local(unittest.TestCase):
 
 
 class Audit(Local):
+    def test_keyword_guesses_are_few_but_choices_are_not_limited(self):
+        words = "alpha beta gamma delta epsilon zeta eta theta".split()
+        for w in words:
+            self.skill("tests-" + w, f"Testing with {w}")
+        catalog = skills.index(self.cfg)
+        self.assertEqual(len(skills.select(catalog, "test ekle", [])), skills.GUESSES)
+        self.assertEqual(len(skills.select(catalog, "x", [], list(catalog))), len(words))
+        self.assertEqual(len(skills.select(catalog, " ".join("/tests-" + w for w in words), [])), len(words))
+
+    def test_locked_folder_does_not_lose_the_answer(self):
+        self.script(neon=[{"text": "answer"}])
+        self.g.remove.side_effect = PermissionError("busy")
+        self.assertEqual(self.engine.readonly("neon", "review", "x"), "answer")
+        with patch("os.rmdir", side_effect=PermissionError("busy")):
+            self.script(claude=[{"text": "decision"}])
+            self.assertEqual(self.engine.readonly("claude", "decision", "x"), "decision")
+
     def test_advice_after_worktree_removal(self):
         bad = {"error": "broken"}
         self.script(astra=[bad, bad, write(a="ok")], neon=[bad, bad], claude=[{"text": "advice"}])
@@ -140,6 +157,35 @@ class Audit(Local):
         self.assertEqual(self.engine.review(), "check")
         self.assertIn("Fix:", self.record("neon", 2)["prompt"])
         self.assertEqual(self.r["fixes"], 1)
+
+    def test_failed_review_fix_is_retried(self):
+        self.review_ready()
+        self.script(neon=[HIGH, write(fixed="yes")], astra=[{"text": "nothing"}, {"error": "crashed"}])
+        self.g.commit.side_effect = [False, True]
+        self.assertEqual(self.engine.review(), "check")
+        self.assertEqual(self.r["fixes"], 3)
+        self.assertIn("Eksik", self.record("neon", 1)["prompt"])
+
+    def test_locked_folder_does_not_hide_the_result(self):
+        self.engine.save(phase="apply")
+        self.g.cleanup.side_effect = PermissionError("locked")
+        self.assertEqual(self.engine.execute()["status"], "basarili")
+        self.assertIn("Geçici klasör silinemedi: locked", [x for x, in self.db.sql("SELECT message FROM events")])
+
+    def test_new_attempt_forgets_login_problems_but_not_quota(self):
+        self.engine.save(phase="apply")
+        for name, reason in (("astra", "auth"), ("claude", "missing"), ("neon", "quota")):
+            self.db.cool(name, time.time()+600, reason)
+        self.engine.execute()
+        self.assertEqual(list(self.db.cooldowns()), ["neon"])
+
+    def test_live_check_ends_cooldown(self):
+        for name in ("astra", "neon"):
+            self.db.cool(name, time.time()+600, "quota")
+        self.script(astra=[{"text": "OK"}], neon=[QUOTA], claude=[{"text": "OK"}])
+        with redirect_stdout(io.StringIO()):
+            cli.control(self.db, self.cfg, True)
+        self.assertEqual(list(self.db.cooldowns()), ["neon"])
 
     def test_both_fix_providers_cooling(self):
         for name in ("astra", "neon"):

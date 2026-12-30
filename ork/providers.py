@@ -82,20 +82,26 @@ def binary(provider):
 def reset(msg):
     now = datetime.now()
     iso = re.search(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?", msg)
-    duration = re.search(r"try again in\s+((?:\d+\s*[dhms]\s*)+)", msg, re.I)
-    clock = re.search(r"try again at\s+(\d+):(\d\d)\s*(AM|PM)?", msg, re.I)
+    unit = r"(\d+(?:\.\d+)?)\s*(ms|d(?:ays?)?|h(?:ours?|rs?)?|m(?:in(?:ute)?s?)?|s(?:ec(?:ond)?s?)?)(?![a-z])"
+    duration = re.search(rf"try again in\s+((?:{unit}[\s,]*(?:and\s+)?)+)", msg, re.I)
+    clock = re.search(r"try again at\s+(?:([a-z]{3})[a-z]*\s+(\d+)(?:st|nd|rd|th)?,?\s+(\d{4}),?\s+)?"
+                      r"(\d+):(\d\d)\s*(AM|PM)?", msg, re.I)
     try:
-        if iso:
-            return datetime.fromisoformat(iso[0]).timestamp()
         if duration:
-            return time.time() + sum(int(n) * dict(d=86400, h=3600, m=60, s=1)[u]
-                                     for n, u in re.findall(r"(\d+)\s*([dhms])", duration[1].lower()))
+            return time.time() + sum(float(n) * dict(ms=.001, d=86400, h=3600, m=60, s=1)[u if u == "ms" else u[0]]
+                                     for n, u in re.findall(unit, duration[1].lower()))
         if clock:
-            hour = int(clock[1])
-            if clock[3]:
-                hour = hour % 12 + 12 * (clock[3].lower() == "pm")
-            then = now.replace(hour=hour, minute=int(clock[2]), second=0, microsecond=0)
+            month, day, year, hour, minute, half = clock.groups()
+            hour = int(hour)
+            if half:
+                hour = hour % 12 + 12 * (half.lower() == "pm")
+            then = now.replace(hour=hour, minute=int(minute), second=0, microsecond=0)
+            if month:
+                months = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+                return then.replace(year=int(year), month=months.index(month.lower()) + 1, day=int(day)).timestamp()
             return (then + timedelta(days=then <= now)).timestamp()
+        if iso:  # Last, because stderr log lines start with a timestamp too.
+            return datetime.fromisoformat(iso[0]).timestamp()
     except ValueError:
         pass
     return time.time() + 3600
@@ -225,7 +231,7 @@ class Providers:
         try:
             exe = binary(provider)
             if provider == "claude":
-                neutral = tempfile.TemporaryDirectory(dir=home())
+                neutral = tempfile.TemporaryDirectory(dir=home(), ignore_cleanup_errors=True)
                 cwd = Path(neutral.name)
             if provider == "neon" and len(prompt) > 24000:
                 with (cwd / ".ork-brief.md").open("x", encoding="utf-8") as f:

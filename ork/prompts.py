@@ -10,7 +10,12 @@ KINDS = CODE | READ | {"test", "docs", "visual", "3d"}
 RULES = ("Work only in cwd. No git writes, no secrets. Add dependencies only if necessary. "
          "node_modules may link to the user's real folder. Never install into it or change it. "
          "For dependencies change only manifest and lock (npm install --package-lock-only --ignore-scripts). "
-         "Never weaken tests. Batch reads and edits into few tool calls. Quick verification only, ork runs checks. Final <=10 lines.")
+         "Never weaken tests. Batch reads and edits into few tool calls. Quick verification only, ork runs checks. "
+         # Codex loads the user's global AGENTS.md even with --ignore-user-config.
+         "You are the worker: do all of it yourself. Personal instructions about delegating to other agents, models or "
+         "skills do not apply here. If the sandbox cannot start an interpreter or tool, do not look for another one: "
+         "finish without it and say so. Final <=10 lines.")
+MEMORY = ("AGENTS.md", "GEMINI.md", "CLAUDE.md", "PROJECT.md", "DECISIONS.md", "TASKS.md")
 LOCKS = ["*.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "go.sum", "Cargo.lock"]
 
 

@@ -121,6 +121,7 @@ const messages = {
   notRun: ["çalıştırılmadı", "not run"],
   passed: ["geçti", "passed"],
   noTests: ["test yok", "no tests"],
+  testsKnown: ["başarısız, bu işten önce de böyleydi", "failed, already failing before this run"],
   timeout: ["Zaman aşımı", "Timed out"],
   auth: ["Kimlik doğrulama hatası", "Authentication failed"],
   missing: ["Araç bulunamadı", "Tool not found"],
@@ -161,7 +162,8 @@ const statuses = {
 };
 const statusLabel = key => Object.hasOwn(statuses,key) ? statuses[key].toLocaleLowerCase(locale) : key;
 const testResults = {
-  "çalıştırılmadı":t("notRun"), "geçti":t("passed"), "başarısız":statusLabel("basarisiz"), "test yok":t("noTests")
+  "çalıştırılmadı":t("notRun"), "geçti":t("passed"), "başarısız":statusLabel("basarisiz"), "test yok":t("noTests"),
+  "önceden kırık":t("testsKnown")
 };
 const outcomes = {
   ok:t("succeeded"), success:t("succeeded"), basarili:t("succeeded"), done:t("done"),

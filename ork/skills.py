@@ -123,7 +123,7 @@ def index(cfg):
     if old != current and not home().is_relative_to(root):
         with suppress(OSError):
             home().mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=home()) as tmp:
+            with tempfile.TemporaryDirectory(dir=home(), ignore_cleanup_errors=True) as tmp:
                 temp = Path(tmp)/"index"
                 temp.write_text(json.dumps(current), encoding="utf8")
                 os.replace(temp, cache)
@@ -133,6 +133,7 @@ def index(cfg):
 STOP = set("""a an the in of to and or as is with for from on by use using this that when can
     create make build add update file files project code work skill skills help new please any user
     ve veya bir ile bu icin de da yap ekle yaz olustur kullan kullanarak proje dosya kod yeni lutfen""".split())
+GUESSES = 5  # Limit for keyword guesses only. The planner and --skill may choose any number.
 SYN = {"arayuz": "ui design frontend", "tasarim": "ui design frontend", "hata": "debug bug debugging",
        "guvenlik": "security", "test": "testing tests", "animasyon": "animation",
        "grafik": "chart charts dataviz", "sunum": "slides pptx presentation", "belge": "docs documentation",
@@ -174,11 +175,13 @@ def ranked(catalog, text, auto=False):
     matches.sort(key=lambda m: (not m[2], -m[1], m[0].name.casefold()))
     best = max((m[1] for m in matches if not m[2]), default=0)
     kept = []
+    guesses = 0
     for s, score, explicit, desc in matches:
-        if auto and not explicit and (score < best * .25 or any(
+        if auto and not explicit and (guesses >= GUESSES or score < best * .25 or any(
                 len(desc & other) >= .8 * len(desc | other) for other in kept if desc and other)):
             continue
         kept.append(desc)
+        guesses += not explicit
         yield s, score, explicit
 
 
