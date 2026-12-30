@@ -44,12 +44,6 @@ def config(root):
     return cfg
 
 
-def launcher_env():
-    root = str(Path(__file__).resolve().parents[1])
-    paths = [root, *filter(None, os.getenv("PYTHONPATH", "").split(os.pathsep))]
-    return dict(os.environ, PYTHONSAFEPATH="1", PYTHONPATH=os.pathsep.join(paths))
-
-
 def environment():
     env = {k: v for k, v in os.environ.items()
            if not k.upper().endswith(("_API_KEY", "_AUTH_TOKEN"))

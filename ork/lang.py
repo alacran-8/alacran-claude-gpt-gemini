@@ -1,4 +1,4 @@
-"""Language selection for the CLI, installer and viewer."""
+"""Language selection for the CLI and installer."""
 import os
 import sys
 

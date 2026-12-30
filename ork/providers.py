@@ -199,7 +199,7 @@ class Providers:
         # A custom binary may use another host, so only the known ones are probed.
         return not os.getenv("ORK_" + BINS[provider].upper() + "_BIN")
 
-    def call(self, provider, purpose, prompt, cwd, readonly=True, task=""):
+    def call(self, provider, purpose, prompt, cwd, readonly=True):
         model = self.cfg["models"][provider]
         if provider == "neon":
             model += "-" + EFFORT
@@ -210,16 +210,10 @@ class Providers:
             self.db.event(self.rid, t(f"{provider}: internet yok, bekleniyor",
                                       f"{provider}: offline, waiting for internet access"))
             return r
-        tid = self.db.trace_start(self.rid, task, provider, model, purpose, prompt)
-        try:
-            r = self._execute(provider, model, purpose, prompt, cwd, readonly)
-            call = self.db.insert("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)",
-                                  self.rid, provider, model, EFFORT, purpose, r.tokens_in,
-                                  r.tokens_cached, r.tokens_out, r.seconds, r.error_kind or "ok")
-        except BaseException as exc:
-            self.db.trace_end(tid, f"{type(exc).__name__}: {exc}"[:300])
-            raise
-        self.db.trace_end(tid, r.text if r.ok else r.error, call)
+        r = self._execute(provider, model, purpose, prompt, cwd, readonly)
+        self.db.sql("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    self.rid, provider, model, EFFORT, purpose, r.tokens_in,
+                    r.tokens_cached, r.tokens_out, r.seconds, r.error_kind or "ok")
         return r
 
     def _execute(self, provider, model, purpose, prompt, cwd, readonly):

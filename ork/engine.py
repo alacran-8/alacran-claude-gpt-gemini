@@ -27,15 +27,11 @@ class Engine:
 
     def __init__(self, g, db, cfg, r):
         self.g, self.db, self.cfg, self.r = g, db, cfg, r
-        db.register_project(str(g.root.resolve()))
         self.rid = r["id"]
         g.bind(self.rid)
         self.api = Providers(db, cfg, self.rid)
         self.mutex = threading.Lock()
         self.stop = threading.Event()
-        self.stop_lock = threading.Lock()
-        self.stopped = False
-        self.finished = threading.Event()
         self.deadline = time.time() + cfg["wait_for_quota_minutes"] * 60
 
     @classmethod
@@ -65,26 +61,8 @@ class Engine:
         self.db.event(self.rid, message)
 
     def check_stop(self):
-        with self.stop_lock:
-            if not self.stop.is_set():
-                path = self.g.root / ".orkestra" / "stop"
-                try:
-                    if path.read_text("utf-8").strip() == self.rid:
-                        self.stopped = True
-                        self.stop.set()
-                        config.cancel()
-                        path.unlink(missing_ok=True)
-                except (OSError, UnicodeError):
-                    pass
         if self.stop.is_set():
             raise Waiting
-
-    def watch_stop(self):
-        while not self.finished.wait(.15):
-            try:
-                self.check_stop()
-            except Waiting:
-                return
 
     def call(self, *args, **kwargs):
         self.check_stop()
@@ -207,7 +185,7 @@ class Engine:
                 text = self.db.cache(key) if read else None
                 if text is None:
                     with skills.deliver(p, self.selected([t])) as instructions:
-                        res = self.call(provider, "task", prompt + instructions, p, read, task=t["id"])
+                        res = self.call(provider, "task", prompt + instructions, p, read)
                     if not res.ok and res.reset_at:
                         continue
                     attempts[provider] += 1
@@ -474,12 +452,7 @@ class Engine:
 
     def execute(self):
         r = self.r
-        watcher = threading.Thread(target=self.watch_stop, daemon=True)
-        watcher.start()
         try:
-            if r.get("stopped"):
-                self.save(stopped=False)
-            self.check_stop()
             self.db.warm("auth", "missing")  # The user may have signed in or installed it since.
             if not r.get("usage_checked"):
                 self.api.preflight()
@@ -487,25 +460,15 @@ class Engine:
             self.g.checkout(self.g.int, deps=False)
             while r["phase"] != "done":
                 phase = r["phase"]
-                # Once application starts it must complete atomically.
-                if phase == "apply":
-                    self.finished.set()
-                    watcher.join()
-                self.check_stop()
                 print(self.label(phase), file=sys.stderr, flush=True)
                 self.db.event(self.rid, phase)
                 self.save(phase=getattr(self, phase)())
         except (Waiting, KeyboardInterrupt):
-            self.save(status="bekliyor", stopped=self.stopped, waiting=self.db.waiting())
+            self.save(status="bekliyor", waiting=self.db.waiting())
         except Exception as e:
-            if self.stopped:
-                self.save(status="bekliyor", stopped=True)
-            else:
-                self.note(str(e))
-                self.save(status="basarisiz")
+            self.note(str(e))
+            self.save(status="basarisiz")
         finally:
-            self.finished.set()
-            watcher.join()
             self.cleanup()
         return r
 

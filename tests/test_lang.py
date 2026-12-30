@@ -13,12 +13,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import install
-from ork import cli, lang, scene
-from ork.engine import Engine
+from ork import cli, lang
 from ork.store import Store
 from tests.test_install import FakeWinreg, InstallTestBase
 from tests.test_ork import FAKE, OK, plan, task, write
-from tests.test_scene import SceneBase, create_legacy_global_db, create_legacy_state_db
 
 ROOT = Path(__file__).resolve().parents[1]
 TR_CHARS = set("çğıöşüÇĞİÖŞÜ")
@@ -134,15 +132,6 @@ class TestCliAliasesAndParsing(unittest.TestCase):
             self.assertEqual(cli.main(["check", "--live"]), 0)
             mock_control.assert_called_once()
             self.assertIs(mock_control.call_args.args[2], True)
-
-    def test_viewer_open_and_shortcut_aliases(self):
-        with patch("ork.scene.run_scene", return_value=0) as mock_scene:
-            self.assertEqual(cli.main(["viewer", "--open", "0123abcdef45"]), 0)
-            mock_scene.assert_called_once_with(shortcut=False, run_id="0123abcdef45")
-
-        with patch("ork.scene.run_scene", return_value=0) as mock_scene:
-            self.assertEqual(cli.main(["viewer", "--shortcut"]), 0)
-            mock_scene.assert_called_once_with(shortcut=True, run_id=None)
 
     def test_type_no_review_and_no_skills_aliases(self):
         for en_type, tr_type in (("code", "kod"), ("test", "test"), ("research", "arastirma"), ("docs", "belge")):
@@ -260,8 +249,6 @@ class TestEnglishCliOutput(unittest.TestCase):
             "ork apply <id>",
             "ork undo <id>",
             "ork check [--live]",
-            "ork viewer [--open id]",
-            "ork viewer --shortcut",
             "--type code|test|research|docs",
             "--no-review",
             "--no-skills",
@@ -371,7 +358,8 @@ class TestEnglishCliOutput(unittest.TestCase):
             (["--unknown-flag"], 1, "Invalid or missing option."),
             (["apply"], 1, "Run ID required"),
             (["undo"], 1, "Run ID required"),
-            (["viewer", "--open", "bad"], 1, "Invalid run ID"),
+            (["viewer"], 1, "The viewer was removed"),
+            (["sahne"], 1, "The viewer was removed"),
             (["hello", "world"], 1, "Enclose the request in quotes"),
             (["skill", "nonexistent_xyz_term"], 0, "No matching skills found."),
         ]
@@ -393,66 +381,6 @@ class TestEnglishCliOutput(unittest.TestCase):
         self.assertEqual(empty_stdin.returncode, 1)
         self.assertIn("Request required", empty_stdin.stderr)
         self.assertNoTurkish(empty_stdin.stdout + empty_stdin.stderr)
-
-
-class TestEnglishViewer(SceneBase):
-    def setUp(self):
-        super().setUp()
-        self.env["ORK_LANG"] = "en"
-
-    def test_viewer_html_api_and_errors_in_english(self):
-        project = self.base / "en_scene_proj"
-        project.mkdir()
-        create_legacy_state_db(project, rid="enrun0000001")
-        create_legacy_global_db(self.home)
-
-        with patch.dict(os.environ, self.env, clear=True):
-            server = self.start_server(cwd=project)
-
-            status, _, body = self.http_request(server, "GET", "/")
-            self.assertEqual(status, 200)
-            html = body.decode("utf-8")
-            self.assertIn('<html lang="en">', html)
-            self.assertNotIn('<html lang="tr">', html)
-
-            status, _, runs_data = self.api_json(server, "/api/runs")
-            self.assertEqual(status, 200)
-            self.assertEqual(runs_data["lang"], "en")
-            pid = runs_data["runs"][0]["project_id"]
-
-            status, _, run_data = self.api_json(server, f"/api/run?project={pid}&run=enrun0000001")
-            self.assertEqual(status, 200)
-            self.assertEqual(run_data["lang"], "en")
-
-            status, _, stats_data = self.api_json(server, "/api/stats")
-            self.assertEqual(status, 200)
-            self.assertEqual(stats_data["lang"], "en")
-            self.assertEqual(stats_data["estimate"]["label"], "estimate")
-
-            # English error responses
-            host = f"127.0.0.1:{server.server_port}"
-            post_headers = {
-                "Host": host,
-                "Origin": "http://" + host,
-                "X-Ork-Token": server.token,
-                "Content-Type": "application/json",
-            }
-            error_cases = [
-                ("GET", "/api/runs", {}, None, 403, "Access denied"),
-                ("GET", f"/api/run?project={pid}&run=missing&token={server.token}", {}, None, 404, "Record not found"),
-                ("POST", f"/api/runs?token={server.token}", {}, b"{}", 405, "Method not supported"),
-                ("POST", "/api/start", post_headers | {"Content-Type": "text/plain"}, b"{}", 415, "JSON required"),
-                ("POST", "/api/start", post_headers, b"{invalid", 400, "Invalid JSON"),
-                ("POST", "/api/start", post_headers, json.dumps({"project": "unknown", "request": "hi"}).encode(),
-                 400, "Project not found"),
-            ]
-            for method, path, hdrs, payload, expected_status, expected_msg in error_cases:
-                with self.subTest(method=method, path=path, expected_status=expected_status):
-                    st, _, raw = self.http_request(server, method, path, headers=hdrs, payload=payload)
-                    self.assertEqual(st, expected_status)
-                    err_text = json.loads(raw.decode("utf-8"))["error"]
-                    self.assertEqual(err_text, expected_msg)
-                    self.assertFalse(turkish_chars_in(err_text))
 
 
 class TestEnglishInstaller(InstallTestBase):

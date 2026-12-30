@@ -7,13 +7,12 @@ import sys
 import tempfile
 import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from ork import checks, cli, config, engine, prompts, providers
+from ork import checks, cli, config, prompts, providers
 from ork.store import Store
 from ork.gitops import Git, detach, junctions, link
 from ork.config import alive, locked, run
@@ -194,60 +193,6 @@ class Repo(unittest.TestCase):
                 self.assertEqual(len(rows), index)
                 self.assertEqual(json.loads(rows[-1][0])["request"], request)
                 self.assertEqual((self.root/"result").read_text("utf8"), request)
-
-    def test_stop_cancels_active_provider_and_resume_finishes(self):
-        self.home.mkdir(exist_ok=True)
-        self.script(astra=[{"sleep": 15, **write(interrupted="bad")}, write(first="ok"), write(second="ok")])
-        with patch.dict(os.environ, self.env, clear=True), tempfile.TemporaryDirectory(dir=self.home) as tmp:
-            git = Git(self.root, Path(tmp), True)
-            store = Store(git.root)
-            job = engine.Engine.new(git, store, config.config(git.root), "stop test",
-                                    plan(task(), task(2, deps=[1])), False)
-            stop = store.path/"stop"
-            with patch.object(config, "cancel", wraps=config.cancel) as cancel, \
-                 patch.object(engine, "cancel", cancel, create=True), \
-                 patch.object(job.api, "call", wraps=job.api.call) as calls, \
-                 ThreadPoolExecutor(max_workers=1) as pool:
-                future = pool.submit(job.execute)
-                started = self.base/"astra-0.json"
-                deadline = time.monotonic() + 15
-                while not started.exists() and not future.done() and time.monotonic() < deadline:
-                    time.sleep(.02)
-                try:
-                    self.assertTrue(started.exists(), "Provider did not start")
-                    stop.write_text(job.rid + "\n", "ascii")
-                    result = future.result(timeout=10)
-                finally:
-                    if not future.done():
-                        job.stop.set()
-                        config.cancel()
-                cancel.assert_called()
-                self.assertTrue(job.stop.is_set())
-                self.assertEqual(calls.call_count, 1)
-                self.assertEqual(calls.call_args.args[0], "astra")
-            self.assertFalse(stop.exists())
-            self.assertFalse((self.root/"interrupted").exists())
-            for state in (result, store.get(job.rid)):
-                self.assertEqual(state["status"], "bekliyor")
-                self.assertIs(state["stopped"], True)
-            self.call("devam", job.rid)
-            resumed = store.get(job.rid)
-            self.assertEqual(resumed["status"], "basarili")
-            self.assertFalse(resumed.get("stopped"))
-            for name in ("first", "second"):
-                self.assertEqual((self.root/name).read_text(), "ok")
-
-    def test_stale_stop_does_not_cancel_new_run(self):
-        folder = self.root/".orkestra"
-        folder.mkdir(exist_ok=True)
-        (folder/"stop").write_text("deadbeef0123", "ascii")
-        self.script(astra=[{"sleep": .6, **write(result="ok")}])
-        self.call("new request", "--tur", "kod")
-        state = json.loads(self.sql("SELECT data FROM runs")[0][0])
-        self.assertNotEqual(state["id"], "deadbeef0123")
-        self.assertEqual(state["status"], "basarili")
-        self.assertFalse(state.get("stopped"))
-        self.assertEqual((self.root/"result").read_text(), "ok")
 
     def test_resume(self):
         self.script(astra=[write(a="one"), QUOTA, write(b="two")], neon=[QUOTA])
@@ -560,14 +505,13 @@ class Notifications(unittest.TestCase):
     @patch("subprocess.Popen")
     def test_notify_maps_status_and_passes_values_only_in_environment(self, spawn):
         self.assertIs(config.DEFAULTS["notify"], True)
-        for status, stopped, waiting, title in (
-                ("basarili", False, None, "Bitti"), ("basarisiz", False, None, "Başarısız"),
-                ("bekliyor", False, None, "Bekliyor"), ("bekliyor", False, "quota", "Kota bekliyor"),
-                ("bekliyor", False, "network", "İnternet bekliyor"), ("bekliyor", True, "network", "Durduruldu"),
-                ("cakisma", False, None, "Çakışma")):
-            with self.subTest(status=status, stopped=stopped, waiting=waiting):
+        for status, waiting, title in (
+                ("basarili", None, "Bitti"), ("basarisiz", None, "Başarısız"),
+                ("bekliyor", None, "Bekliyor"), ("bekliyor", "quota", "Kota bekliyor"),
+                ("bekliyor", "network", "İnternet bekliyor"), ("cakisma", None, "Çakışma")):
+            with self.subTest(status=status, waiting=waiting):
                 spawn.reset_mock()
-                data = dict(self.run_data, status=status, stopped=stopped, waiting=waiting)
+                data = dict(self.run_data, status=status, waiting=waiting)
                 cli.notify({}, self.project, data)
                 spawn.assert_called_once()
                 argv = spawn.call_args.args[0]
@@ -581,14 +525,11 @@ class Notifications(unittest.TestCase):
                 self.assertTrue(flags & (sp.CREATE_NO_WINDOW | sp.DETACHED_PROCESS)
                                 or "hidden" in script.lower() or options.get("startupinfo"))
                 self.assertIn("notifyicon", script.lower())
-                self.assertIn("sahne", script)
-                self.assertIn("--ac", script)
                 env = spawn.call_args.kwargs["env"]
                 for value in (title, data["id"], self.project, data["request"][:8]):
                     self.assertNotIn(value, script)
                 used = [value for key, value in env.items() if f"$env:{key}".lower() in script.lower()]
                 self.assertIn(title, used)
-                self.assertIn(data["id"], used)
                 self.assertTrue(any(self.project in value and data["request"][:100] in value
                                     and "TRUNCATE_HERE" not in value for value in used))
 
@@ -607,7 +548,6 @@ class Notifications(unittest.TestCase):
             git.return_value.changes.return_value = []
 
             def finish(job):
-                self.assertFalse((root/".orkestra/stop").exists())
                 job.save(status="basarili" if job.r["request"] == "new" else "basarisiz")
                 return job.r
 
@@ -617,7 +557,6 @@ class Notifications(unittest.TestCase):
             spawn.reset_mock()
             store = Store(root)
             store.save(store.get() | dict(status="bekliyor", request="resume"))
-            (store.path/"stop").write_text(store.get()["id"], "ascii")  # Arrived after the run ended.
             self.assertEqual(cli.main(["devam"]), 1)
             spawn.assert_called_once()
             self.assertEqual(execute.call_count, 2)

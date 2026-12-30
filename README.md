@@ -18,8 +18,6 @@ Claude:  (decides on its own and runs)
          ork "Add CSV import and export screens with tests"
 ```
 
-![The viewer replaying a real run: three musicians stand for ChatGPT, Claude and Gemini, pages fly between them, then the same run as a diagram](docs/orkestra.gif)
-
 [Install](#install) · [Why Python](#why-python-sits-in-the-middle) · [How it works](#how-it-works) · [A real run](#a-real-run) · [Commands](#commands) · [Questions](#questions)
 
 ## Why use it
@@ -179,7 +177,6 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
 | `ork apply <id>` | Apply a run that stopped on a conflict |
 | `ork undo <id>` | Undo an applied run |
 | `ork check [--live]` | Check the setup. `--live` sends each model a short real request |
-| `ork viewer [--open <id>] [--shortcut]` | Open the live viewer (`--open` focuses a run, `--shortcut` creates a Windows desktop shortcut) |
 
 Both English and Turkish commands and messages work. Set `ORK_LANG=en` or `ORK_LANG=tr` to select one (by default it follows your system language). You can write requests in any language the models understand.
 

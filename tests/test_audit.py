@@ -97,11 +97,9 @@ class Audit(Local):
         bad = {"error": "broken"}
         self.script(astra=[bad, bad, write(a="ok")], neon=[bad, bad], claude=[{"text": "advice"}])
         call = self.engine.api.call
-        def verify(model, purpose, prompt, cwd, readonly=True, task=""):
+        def verify(model, purpose, prompt, cwd, readonly=True):
             self.assertTrue(cwd.is_dir())
-            if purpose == "task":
-                self.assertEqual(task, "1")
-            return call(model, purpose, prompt, cwd, readonly, task=task)
+            return call(model, purpose, prompt, cwd, readonly)
         with patch.object(self.engine.api, "call", verify):
             self.engine.worker(task("1"), "")
         self.assertIn("Advice: advice", self.record("astra", 2)["prompt"])
