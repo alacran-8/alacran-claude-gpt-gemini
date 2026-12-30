@@ -205,7 +205,7 @@ class TestEnglishCliOutput(unittest.TestCase):
             cwd=self.root, env=self.env,
         )
         (self.root / "ork.json").write_text(
-            json.dumps(dict(wait_for_quota_minutes=0, notify=False, checks=[OK])),
+            json.dumps(dict(wait_for_quota_minutes=0, notify=False, checks=[OK], project_notes=True)),
             encoding="utf-8",
         )
 

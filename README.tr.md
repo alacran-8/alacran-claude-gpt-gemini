@@ -186,7 +186,7 @@ ork geri-al <kimlik>
 
 - `init` isteğe bağlıdır. Git deposu yoksa ork oluşturur. `kontrol --canli` her modele kısa bir gerçek istek gönderir.
 - `--tur kod|test|arastirma|belge` planlamayı atlar. `--plan` için JSON biçimi SPEC.md'de tanımlıdır. Araştırma raporları `.orkestra/runs/<kimlik>/` altındadır.
-- `devam` bekleyen veya başarısız çalışmayı kayıtlı aşamadan sürdürür. Başarısız çalışmada deneme hakları yenilenir ve tamamlanan görevler korunur.
+- `devam` bekleyen, başarısız veya Ctrl+C ile durdurduğun çalışmayı kayıtlı aşamadan sürdürür. Başarısız çalışmada deneme hakları yenilenir ve tamamlanan görevler korunur.
 - `skill` model çağırmadan adayları ve puanlarını gösterir. ork, `~/.claude` altındaki kişisel becerileri, etkin eklentileri ve eşitlenen becerileri okur. Kaynak dizini `ORK_CLAUDE_HOME` ile, dışlama kalıplarını `skills_exclude` listesiyle değiştirebilirsin. `--skill` tekrarlanabilir. `--skillsiz` aktarımı kapatır. Seçilen beceriler yalnızca görev ve düzeltme sırasında geçici çalışma ağacına kopyalanır.
 - Çıkış kodları 0 başarı, 1 hata, 3 bekleme, 4 çakışma anlamına gelir. Kota açılınca `devam` ile sürdür. Çakışmada önce yerel düzenlemelerini yedekle. Dosyaları başlangıç veya sonuç sürümüne getirdikten sonra `uygula` komutunu yinele.
 - Sonuç Git indeksine eklenmez. Geri alma, sonradan düzenlenmiş dosyaları korur. Başlangıç ve sonuç sürümleri `refs/ork/<kimlik>/base` ve `refs/ork/<kimlik>/result` altında tutulur.
@@ -222,6 +222,8 @@ Yalnızca güvendiğin projelerde çalıştır. Proje kontrolleri ve paket kurul
 **Sonucu beğenmezsem?** `ork geri-al <kimlik>` çalışmayı geri alır. Sonradan değiştirdiğin dosyalar korunur.
 
 **Başka model kullanabilir miyim?** Evet. Adlar `ork/config.py` içindedir, `ork.json` ile değiştirilir. Aboneliğin o modele erişebilmelidir.
+
+**Projeme kendi dosyalarını ekler mi?** Hayır, yalnız istediğin değişikliği yapar. `AGENTS.md`, `DECISIONS.md`, `TASKS.md` gibi notları projede tutmasını istersen `ork.json` içine `"project_notes": true` yaz.
 
 **macOS ya da Linux'ta çalışır mı?** İkisi için de kod var ama yalnızca Windows 11'de denendi.
 

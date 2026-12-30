@@ -72,6 +72,8 @@ def report(g, db, r):
     heading = t(f"Durum: {status} ({r['id']}, {phase})", f"Status: {STATUS[status]} ({r['id']}, {phase})")
     print(heading + (t(" (geri alındı)", " (undone)") if r.get("undone") else ""))
     print(t("Yapılanlar:", "Completed:"), " ".join(", ".join(completed).split())[:200] or empty)
+    if r.get("decision"):
+        print(t("Mimari karar:", "Architecture decision:"), r["decision"])
     for task in tasks:
         if task.get("skills"):
             print(t(f"Beceriler ({task['id']}):", f"Skills ({task['id']}):"), ", ".join(task["skills"]))

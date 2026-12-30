@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from .lang import t
 
 DEFAULTS = dict(max_parallel=3, timeout=1800, check_timeout=1800, checks=[],
-                wait_for_quota_minutes=330, review=True, notify=True,
+                wait_for_quota_minutes=330, review=True, notify=True, project_notes=False,
                 skills_exclude=("codex-devret gemini-devret test-devret lider yonet caveman* cavecrew* "
                                 "ponytail-help ponytail-gain find-skills using-agent-skills setup-claude "
                                 "import-memory consolidate-memory explain-usage morning built-in-browser "
@@ -59,6 +59,7 @@ def environment():
 
 
 PROBE = 15  # seconds between connection probes while a model call runs
+TICK = 1  # On Windows, Python 3.13 and older ignore Ctrl+C until a blocking wait returns.
 
 
 def kill(proc):
@@ -88,6 +89,7 @@ def cancel():
 
 def run(argv, cwd, timeout, prompt=None, lost=None, **env):
     end = time.monotonic() + timeout
+    probe = time.monotonic() + PROBE
     with sp.Popen(argv, cwd=cwd, env=environment() | env, **TEXT,
                   stdin=sp.PIPE if prompt is not None else sp.DEVNULL,
                   stdout=sp.PIPE, stderr=sp.PIPE, start_new_session=os.name != "nt",
@@ -104,14 +106,16 @@ def run(argv, cwd, timeout, prompt=None, lost=None, **env):
             while True:
                 left = end - time.monotonic()
                 try:
-                    out, err = p.communicate(prompt, timeout=min(left, PROBE) if lost else left)
+                    out, err = p.communicate(prompt, timeout=max(0, min(left, PROBE, TICK)))
                     return p.returncode, out, err
                 except sp.TimeoutExpired:
-                    if not lost or time.monotonic() >= end:
+                    if time.monotonic() >= end:
                         raise
-                    if lost():
-                        raise ConnectionError("connection lost")
                     prompt = None  # already handed over by the first communicate()
+                    if lost and time.monotonic() >= probe:
+                        if lost():
+                            raise ConnectionError("connection lost")
+                        probe = time.monotonic() + PROBE
         except BaseException:
             kill(p)
             p.communicate()

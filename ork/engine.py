@@ -78,7 +78,7 @@ class Engine:
             earliest = min(cool[k] for k in order)
             if earliest > self.deadline:
                 raise Waiting
-            self.stop.wait(max(.1, earliest - time.time()))
+            self.stop.wait(min(config.TICK, max(.1, earliest - time.time())))
         raise Waiting
 
     def readonly(self, provider, purpose, prompt):
@@ -144,7 +144,7 @@ class Engine:
             text = self.readonly("claude", "architecture", prompt) or \
                 self.readonly("astra", "architecture", prompt)
             self.save(decision=" ".join((text or "").split()[:200]))
-        if r.get("decision") and not research:
+        if self.cfg["project_notes"] and r.get("decision") and not research:
             p = g.int / "DECISIONS.md"
             if not p.is_symlink() and (p.exists() or not (g.root/p.name).exists()):
                 line = f"\n## {date.today()}\n\n{r['decision']}\n"
@@ -238,7 +238,7 @@ class Engine:
                         todo.remove(t)
                 if not running:
                     raise RuntimeError(lang.t("Görev bağımlılıkları çözülemedi", "Could not resolve task dependencies"))
-                for future in wait(running, return_when=FIRST_COMPLETED).done:
+                for future in wait(running, config.TICK, FIRST_COMPLETED).done:
                     t = running.pop(future)
                     future.result()
                     done[t["id"]] = t
@@ -248,7 +248,7 @@ class Engine:
             raise
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
-        if not self.r["research"]:
+        if self.cfg["project_notes"] and not self.r["research"]:
             prompts.memory(self.g, self.db, self.r)
         return "check"
 
@@ -303,7 +303,8 @@ class Engine:
                     continue
             g.checkout(g.int, deps=False)
             if not failure:
-                if tests == checks.KNOWN and not r["research"] and r["fixes"] < 8 \
+                # With a review, the reviewer decides whether the request is about these failures.
+                if tests == checks.KNOWN and not r["review"] and not r["research"] and r["fixes"] < 8 \
                         and not r.get("known_tried"):
                     self.save(known_tried=True)
                     if self.fix("astra", self.known_failures() + "Fix them only if the request is about them. "

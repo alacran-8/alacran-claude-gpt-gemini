@@ -173,7 +173,7 @@ You need Windows 11, Python 3.11+, Git, [Claude Code](https://claude.com/claude-
 | `ork "request" [--type code\|test\|research\|docs] [--plan FILE] [--no-review] [--no-skills]` | Plan, write, test, review, apply (`--type` skips planning) |
 | `ork status` | Status |
 | `ork report [id]` | Report of a run |
-| `ork resume [id]` | Resume a waiting or failed run |
+| `ork resume [id]` | Resume a waiting or failed run, or one you stopped with Ctrl+C |
 | `ork apply <id>` | Apply a run that stopped on a conflict |
 | `ork undo <id>` | Undo an applied run |
 | `ork check [--live]` | Check the setup. `--live` sends each model a short real request |
@@ -195,6 +195,8 @@ Exit codes: 0 success, 1 failure, 3 waiting for quota, 4 conflict. All options a
 **What if I do not like the result?** `ork undo <id>` undoes the run. Files you edited afterwards are kept.
 
 **Can I use other models?** Yes. Names are set in `ork/config.py` and can be changed in `ork.json`. Your plan must give access to them.
+
+**Does it add its own files to my project?** No, only the requested change. If you want it to keep `AGENTS.md`, `DECISIONS.md`, `TASKS.md` and similar notes there, set `"project_notes": true` in `ork.json`.
 
 **Does it run on macOS or Linux?** There is code for both, but it has only been tested on Windows 11.
 

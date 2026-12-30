@@ -24,6 +24,27 @@ QUOTA = {"error": "quota limit reached, try again in 2h 5m"}
 OK = ["python", "-c", "print('ok')"]
 BAD = ["python", "-c", "import os; assert not os.path.exists('a'), 'broken'"]  # broken by the task
 OLD = ["python", "-c", "raise AssertionError('old')"]  # broken before the task
+CTRL_C = """
+import ctypes, os, signal, subprocess, sys, time
+from pathlib import Path
+if os.name == "nt":
+    ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)  # The ignore flag is inherited.
+p = subprocess.Popen([sys.executable, "-m", "ork", *sys.argv[2:]])
+end = time.time() + 30
+while not Path(sys.argv[1]).exists() and time.time() < end:
+    time.sleep(.05)
+time.sleep(1.5)
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+if os.name == "nt":
+    ctypes.windll.kernel32.GenerateConsoleCtrlEvent(0, 0)
+else:
+    p.send_signal(signal.SIGINT)
+try:
+    sys.exit(p.wait(10))
+except subprocess.TimeoutExpired:
+    p.kill()
+    sys.exit(99)
+"""
 
 
 def task(i=1, kind="code", files=None, deps=None):
@@ -59,7 +80,7 @@ class Repo(unittest.TestCase):
         self.settings()
 
     def settings(self, checks=None, **more):
-        data = dict(wait_for_quota_minutes=0, notify=False, checks=[OK] if checks is None else checks, **more)
+        data = dict(wait_for_quota_minutes=0, notify=False, checks=[OK] if checks is None else checks) | more
         (self.root/"ork.json").write_text(json.dumps(data), encoding="utf8")
 
     def git(self, *args):
@@ -205,12 +226,49 @@ class Repo(unittest.TestCase):
         self.assertEqual((self.root/"b").read_text(), "two")
         self.assertIn("İş 2", self.record("astra", 2)["prompt"])
 
+    def ctrl_c(self, marker, *args):
+        """Press Ctrl+C in a console of its own once the provider has started."""
+        hidden = {}
+        if os.name == "nt":
+            hidden = dict(creationflags=sp.CREATE_NEW_CONSOLE, startupinfo=sp.STARTUPINFO(
+                dwFlags=sp.STARTF_USESHOWWINDOW, wShowWindow=sp.SW_HIDE))
+        res = sp.run([sys.executable, "-c", CTRL_C, str(self.base/marker), *args], cwd=self.root, env=self.env,
+                     capture_output=True, encoding="utf8", timeout=60, **hidden)
+        self.assertEqual(res.returncode, 3, res.stdout + res.stderr)
+
+    def test_ctrl_c_during_a_task_stops_and_resumes(self):
+        self.script(astra=[{"sleep": 25, **write(late="bad")}, write(a="ok")])
+        self.ctrl_c("astra-0.json", "go", "--tur", "kod")
+        self.assertEqual((self.base/"astra-0.json").read_text(), "")  # Killed before it could finish.
+        self.assertFalse((self.root/"late").exists())
+        self.call("devam")
+        self.assertEqual((self.root/"a").read_text(), "ok")
+
+    def test_ctrl_c_during_planning(self):
+        self.script(neon=[{"sleep": 25}])
+        self.ctrl_c("neon-0.json", "go")
+        self.assertEqual((self.base/"neon-0.json").read_text(), "")
+
+    def test_ctrl_c_while_waiting_for_quota(self):
+        self.settings(wait_for_quota_minutes=300)
+        self.script(neon=[QUOTA], astra=[QUOTA])
+        self.ctrl_c("astra-0.json", "go")
+
     def test_architect_missing(self):
         self.env["ORK_CLAUDE_BIN"] = str(self.base/"missing.py")
         self.script(astra=[{"text": "Choose A"}, write(ok="done")])
+        self.assertIn("Mimari karar: Choose A", self.supplied(plan(architect=True)))
+        self.assertFalse((self.root/"DECISIONS.md").exists())
+        self.assertIn("Choose A", self.record("astra", 1)["prompt"])
+
+    def test_project_notes_are_written_only_on_request(self):
+        self.script(astra=[write(a="x"), {"text": "Choose A"}, write(b="x")])
+        self.assertIn("Değişen dosyalar (1): a\n", self.call("go", "--tur", "kod"))
+        self.settings(project_notes=True)
+        self.env["ORK_CLAUDE_BIN"] = str(self.base/"missing.py")
         self.supplied(plan(architect=True))
         self.assertIn("Choose A", (self.root/"DECISIONS.md").read_text())
-        self.assertIn("Choose A", self.record("astra", 1)["prompt"])
+        self.assertTrue((self.root/"AGENTS.md").exists())
 
     def test_conflict_atomic_retry_and_undo(self):
         (self.root/"z").write_text("base")
@@ -272,13 +330,22 @@ class Repo(unittest.TestCase):
 
     def test_failures_from_before_the_run_do_not_block_it(self):
         self.settings([OLD])
-        self.script(astra=[write(a="x"), {}], neon=[{"text": {"ok": True, "issues": []}}])
+        self.script(astra=[write(a="x"), write(b="x"), {}], neon=[{"text": {"ok": True, "issues": []}}])
         out = self.call("go", "--tur", "kod")
         self.assertIn("bu işten önce de böyleydi", out)
         self.assertEqual((self.root/"a").read_text(), "x")
-        self.assertEqual(self.sql("SELECT purpose FROM calls ORDER BY rowid"), [("task",), ("fix",), ("review",)])
-        self.assertIn("failed before the task too", self.record("astra", 1)["prompt"])
+        self.assertEqual(self.sql("SELECT purpose FROM calls ORDER BY rowid"), [("task",), ("review",)])
         self.assertIn("failed before the task too", self.record("neon", 0)["prompt"])
+        self.call("go", "--tur", "kod", "--incelemesiz")  # Nobody else would look at the old failure.
+        self.assertIn("failed before the task too", self.record("astra", 2)["prompt"])
+
+    def test_old_failure_the_request_is_about_is_fixed_after_review(self):
+        self.settings([["python", "-c", "import os; assert os.path.exists('fixed'), 'old'"]])
+        issue = {"severity": "high", "file": "a", "detail": "Test still fails"}
+        self.script(astra=[write(a="x"), write(fixed="ok")],
+                    neon=[{"text": {"ok": False, "issues": [issue]}}, {"text": {"ok": True, "issues": []}}])
+        self.assertIn("Testler: geçti", self.call("Fix the test", "--tur", "kod"))
+        self.assertTrue((self.root/"fixed").exists())
 
     def test_new_failure_beside_an_old_one_is_fixed(self):
         self.settings([OLD, BAD])
@@ -297,6 +364,7 @@ class Repo(unittest.TestCase):
         self.assertGreater(len(checks.failures(same + "\nAssertionError: 3 != 2")), len(old))
 
     def test_report_lists_project_files_before_memory(self):
+        self.settings(project_notes=True)
         self.script(astra=[write(**{"z.txt": "x"})])
         self.assertRegex(self.call("go", "--tur", "kod"), r"Değişen dosyalar \(7\): z\.txt, AGENTS")
 
@@ -328,6 +396,7 @@ class Repo(unittest.TestCase):
         self.assertFalse((self.root/"stray").exists())
 
     def test_review_skips_memory_written_by_ork(self):
+        self.settings(project_notes=True)
         self.script(astra=[write(a="first\n"*20)], neon=[{"text": {"ok": True, "issues": []}}])
         self.call("go", "--tur", "kod")
         prompt = self.record("neon", 0)["prompt"]
@@ -337,6 +406,7 @@ class Repo(unittest.TestCase):
         self.assertNotIn("diff --git a/TASKS.md", prompt)
 
     def test_review_keeps_memory_files_edited_by_task(self):
+        self.settings(project_notes=True)
         (self.root/"TASKS.md").write_text("old\n")
         self.script(astra=[write(**{"a": "first\n"*20, "AGENTS.md": "task text\n", "TASKS.md": "task row\n"})],
                     neon=[{"text": {"ok": True, "issues": []}}])
@@ -446,6 +516,7 @@ class Repo(unittest.TestCase):
                 g.cleanup()
 
     def test_existing_memory_and_delete(self):
+        self.settings(project_notes=True)
         (self.root/"AGENTS.md").write_text("keep")
         (self.root/"TASKS.md").write_text("before\n<!-- ork:start -->old<!-- ork:end -->after")
         (self.root/"obsolete").write_text("original")
