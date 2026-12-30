@@ -164,7 +164,7 @@ class InstallTestBase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.base = Path(tmp.name)
+        self.base = Path(tmp.name).resolve()
         self.fake_home = self.base / "home"
         self.fake_home.mkdir()
         self.config_dir = self.base / "claude_config"
